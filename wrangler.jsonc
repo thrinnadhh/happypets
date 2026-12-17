@@ -1,13 +1,30 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "thehappypets",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-03-29",
-  "pages_build_output_dir": "apps/web/dist",
+  "assets": {
+    "directory": "apps/web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "routes": [
+    {
+      "pattern": "thehappypets.in",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.thehappypets.in",
+      "custom_domain": true
+    }
+  ],
   "vars": {
     "VITE_SUPABASE_URL": "https://tzjtgnuexzkmtwlqqvft.supabase.co",
     "VITE_SUPABASE_ANON_KEY": "sb_publishable_TZxpznXvimwLiqMvpKQ2EA_W5hYGuPD",
     "SUPABASE_URL": "https://tzjtgnuexzkmtwlqqvft.supabase.co",
-    "SUPABASE_ANON_KEY": "sb_publishable_TZxpznXvimwLiqMvpKQ2EA_W5hYGuPD"
+    "SUPABASE_ANON_KEY": "sb_publishable_TZxpznXvimwLiqMvpKQ2EA_W5hYGuPD",
+    "R2_PUBLIC_BASE_URL": "https://media.thehappypets.in"
   },
   "r2_buckets": [
     {
