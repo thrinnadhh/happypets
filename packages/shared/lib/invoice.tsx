@@ -54,7 +54,7 @@ interface InvoiceData {
   discount: number;
   total: number;
   paymentMethod: string;
-  razorpayPaymentId?: string;
+  paymentRefId?: string;
 }
 
 export function GSTInvoice({ data }: { data: InvoiceData }) {
@@ -175,7 +175,7 @@ export function GSTInvoice({ data }: { data: InvoiceData }) {
         <View style={[styles.section, { marginTop: 20 }]}>
           <Text style={styles.subtitle}>
             Payment: {data.paymentMethod.toUpperCase()}
-            {data.razorpayPaymentId ? ` | Ref: ${data.razorpayPaymentId}` : ''}
+            {data.paymentRefId ? ` | Ref: ${data.paymentRefId}` : ''}
           </Text>
         </View>
 

@@ -113,12 +113,6 @@ export const checkoutSchema = z.object({
   notes: z.string().max(500).optional(),
 });
 
-export const paymentSchema = z.object({
-  razorpay_order_id: z.string(),
-  razorpay_payment_id: z.string(),
-  razorpay_signature: z.string(),
-});
-
 // ============================================================================
 // REVIEW SCHEMAS
 // ============================================================================
@@ -214,7 +208,6 @@ export type ProductUpdateInput = z.infer<typeof productUpdateSchema>;
 export type BrandInput = z.infer<typeof brandSchema>;
 export type AddressInput = z.infer<typeof addressSchema>;
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
-export type PaymentInput = z.infer<typeof paymentSchema>;
 export type ReviewInput = z.infer<typeof reviewSchema>;
 export type ReviewUpdateInput = z.infer<typeof reviewUpdateSchema>;
 export type CouponInput = z.infer<typeof couponSchema>;

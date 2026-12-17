@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   fetchCurrentUserFromSupabase,
+  sendWhatsAppOtpWithSupabase,
   signInWithSupabase,
   signOutFromSupabase,
   signUpWithSupabase,
   supabase,
+  verifyWhatsAppOtpWithSupabase,
 } from "@/lib/supabase";
 import { LoginPayload, Role, SignupPayload, SignupResult, User } from "@/types";
 
@@ -14,6 +16,8 @@ type AuthContextValue = {
   token: string | null;
   loading: boolean;
   login: (payload: LoginPayload) => Promise<User>;
+  sendWhatsAppOtp: (mobileNumber: string) => Promise<void>;
+  verifyWhatsAppOtp: (mobileNumber: string, otp: string) => Promise<User>;
   register: (payload: SignupPayload) => Promise<SignupResult>;
   logout: () => void;
 };
@@ -21,7 +25,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function getDefaultRoute(user: User | null): string {
-  if (!user) return "/login";
+  if (!user) return "/customer/home";
   if (user.role === "superadmin") return "/superadmin/dashboard";
   if (user.role === "admin") return "/admin/dashboard";
   return "/customer/home";
@@ -115,6 +119,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }): JSX.E
     return response.user;
   };
 
+  const sendWhatsAppOtp = async (mobileNumber: string): Promise<void> => {
+    await sendWhatsAppOtpWithSupabase(mobileNumber);
+  };
+
+  const verifyWhatsAppOtp = async (mobileNumber: string, otp: string): Promise<User> => {
+    const response = await verifyWhatsAppOtpWithSupabase(mobileNumber, otp);
+    setUser(response.user);
+    setToken(response.session.access_token);
+    return response.user;
+  };
+
   const register = async (payload: SignupPayload): Promise<SignupResult> => {
     const response = await signUpWithSupabase(payload);
     if (response.user) {
@@ -140,6 +155,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }): JSX.E
       token,
       loading,
       login,
+      sendWhatsAppOtp,
+      verifyWhatsAppOtp,
       register,
       logout,
     }),

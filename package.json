@@ -25,11 +25,16 @@
     "clean": "turbo run clean && find . -type d -name node_modules -exec rm -rf {} + 2>/dev/null || true"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
     "@typescript-eslint/eslint-plugin": "^6.10.0",
     "@typescript-eslint/parser": "^6.10.0",
     "eslint": "^8.53.0",
     "prettier": "^3.0.3",
+    "supabase": "^3.6.0",
     "turbo": "^1.10.16",
     "typescript": "^5.2.2"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.41.1"
   }
 }

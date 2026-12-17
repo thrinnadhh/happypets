@@ -17,9 +17,12 @@ function getConfiguredOrigins(): string[] {
     .map((value) => value.trim())
     .filter(Boolean);
 
-  const vercelUrl = Deno.env.get("VERCEL_URL");
-  if (vercelUrl?.trim()) {
-    configuredOrigins.push(`https://${vercelUrl.trim()}`);
+  const cfPagesUrl = Deno.env.get("CF_PAGES_URL");
+  if (cfPagesUrl?.trim()) {
+    const normalized = cfPagesUrl.trim().startsWith("http")
+      ? cfPagesUrl.trim()
+      : `https://${cfPagesUrl.trim()}`;
+    configuredOrigins.push(normalized);
   }
 
   return [...new Set([...DEFAULT_ALLOWED_ORIGINS, ...configuredOrigins])];

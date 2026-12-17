@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Loader } from "@/components/common/Loader";
 import { PinLocationMap } from "@/components/maps/PinLocationMap";
@@ -95,6 +96,7 @@ function validateCheckoutFields(
 
 export function CartPage(): JSX.Element {
   const navigate = useNavigate();
+  const { user, sendWhatsAppOtp, verifyWhatsAppOtp } = useAuth();
   const checkoutStartedRef = useRef(false);
   const checkoutCompletedRef = useRef(false);
   const {
@@ -129,6 +131,10 @@ export function CartPage(): JSX.Element {
   const [resolvingMapPin, setResolvingMapPin] = useState(false);
   const [locatingCurrentPosition, setLocatingCurrentPosition] = useState(false);
   const [mobileNumber, setMobileNumber] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [deliveryTime, setDeliveryTime] = useState("");
   const [couponError, setCouponError] = useState("");
   const [checkoutError, setCheckoutError] = useState("");
@@ -543,6 +549,37 @@ export function CartPage(): JSX.Element {
       return;
     }
 
+    if (!user) {
+      setCheckoutError("");
+      if (!otpSent) {
+        setSendingOtp(true);
+        try {
+          await sendWhatsAppOtp(mobileNumber);
+          setOtpSent(true);
+          setCheckoutNotice(`We sent a WhatsApp verification code to +91 ${mobileNumber.trim()}. Enter it below to continue.`);
+        } catch (issue) {
+          setCheckoutError(issue instanceof Error ? issue.message : "Unable to send WhatsApp OTP.");
+        } finally {
+          setSendingOtp(false);
+        }
+        return;
+      }
+
+      setVerifyingOtp(true);
+      try {
+        await verifyWhatsAppOtp(mobileNumber, otpCode);
+        setOtpSent(false);
+        setOtpCode("");
+        setCheckoutNotice("WhatsApp verified! Completing your order…");
+      } catch (issue) {
+        setCheckoutError(issue instanceof Error ? issue.message : "Invalid WhatsApp verification code.");
+        setVerifyingOtp(false);
+        return;
+      } finally {
+        setVerifyingOtp(false);
+      }
+    }
+
     setPlacingOrder(true);
     setCheckoutError("");
     setCheckoutNotice("");
@@ -938,12 +975,18 @@ export function CartPage(): JSX.Element {
 
                   <div className="grid gap-4 md:grid-cols-2">
                     <label className="field">
-                      <span>Mobile number</span>
+                      <span>WhatsApp mobile number</span>
                       <input
                         value={mobileNumber}
-                        onChange={(event) => setMobileNumber(event.target.value)}
+                        onChange={(event) => {
+                          setMobileNumber(event.target.value);
+                          if (otpSent) {
+                            setOtpSent(false);
+                            setOtpCode("");
+                          }
+                        }}
                         className="input"
-                        placeholder="10-digit phone number"
+                        placeholder="10-digit WhatsApp number"
                         required
                       />
                       {checkoutFieldErrors.mobileNumber ? <p className="text-xs text-rose-500">{checkoutFieldErrors.mobileNumber}</p> : null}
@@ -970,6 +1013,24 @@ export function CartPage(): JSX.Element {
                   {invalidSelectedItems.length ? (
                     <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">⚠️ Remove expired or out-of-stock items before checkout.</p>
                   ) : null}
+                  {!user && otpSent ? (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-3">
+                      <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+                        WhatsApp Verification (+91 {mobileNumber.trim()})
+                      </p>
+                      <label className="field">
+                        <span>Enter WhatsApp OTP</span>
+                        <input
+                          value={otpCode}
+                          onChange={(event) => setOtpCode(event.target.value)}
+                          className="input bg-white"
+                          placeholder="6-digit OTP"
+                          inputMode="numeric"
+                          required
+                        />
+                      </label>
+                    </div>
+                  ) : null}
                   {checkoutNotice ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">{checkoutNotice}</p> : null}
                   {checkoutError ? <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{checkoutError}</p> : null}
                   <div className="rounded-xl border border-brand-100 bg-white p-4">
@@ -980,8 +1041,18 @@ export function CartPage(): JSX.Element {
                       </div>
                       <p className="text-2xl font-extrabold text-ink">{formatInr(payableTotal)}</p>
                     </div>
-                    <button disabled={!canSubmitCheckout} className="btn-primary mt-4 w-full justify-center py-3 text-base disabled:cursor-not-allowed disabled:opacity-50">
-                      {placingOrder ? "Processing…" : "🛒 Place Order"}
+                    <button disabled={!canSubmitCheckout || sendingOtp || verifyingOtp} className="btn-primary mt-4 w-full justify-center py-3 text-base disabled:cursor-not-allowed disabled:opacity-50">
+                      {sendingOtp
+                        ? "Sending WhatsApp OTP…"
+                        : verifyingOtp
+                          ? "Verifying WhatsApp…"
+                          : placingOrder
+                            ? "Processing…"
+                            : !user
+                              ? otpSent
+                                ? "✅ Verify WhatsApp & Place Order"
+                                : "💬 Verify WhatsApp & Checkout"
+                              : "🛒 Place Order"}
                     </button>
                   </div>
                 </form>

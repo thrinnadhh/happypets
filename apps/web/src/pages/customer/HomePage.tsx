@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Navbar } from "@/components/layout/Navbar";
@@ -12,7 +12,8 @@ import {
   productCategories,
   sortProductsByPosition,
 } from "@/data/catalog";
-import { fetchBannersFromSupabase } from "@/lib/supabase";
+import { calculateDiscountedPrice, formatInr } from "@/lib/commerce";
+import { fetchBannersFromSupabase, fetchPublicProductRequestsFromSupabase } from "@/lib/supabase";
 import { Banner, Product, ProductCategory } from "@/types";
 
 const categoryEmojis: Record<string, string> = {
@@ -198,13 +199,24 @@ function BannerSlider({ banners }: { banners: Banner[] }): JSX.Element {
 }
 
 export function CustomerHomePage(): JSX.Element {
+  const navigate = useNavigate();
   const { products, loading } = useCatalog();
   const [banners, setBanners] = useState<Banner[]>([]);
+  const [requestedCount, setRequestedCount] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     void (async () => {
       try { setBanners(await fetchBannersFromSupabase()); }
       catch { setBanners([]); }
+    })();
+    void (async () => {
+      try {
+        const list = await fetchPublicProductRequestsFromSupabase();
+        setRequestedCount(list.length);
+      } catch {
+        setRequestedCount(0);
+      }
     })();
   }, []);
 
@@ -241,11 +253,151 @@ export function CustomerHomePage(): JSX.Element {
     [products],
   );
 
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const searchResults = useMemo(() => {
+    if (!normalizedSearch) return [];
+    return products
+      .filter((p) => {
+        const haystack = [p.name, p.brand, p.category, p.productType, p.weight, ...(p.tags ?? [])]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(normalizedSearch);
+      })
+      .slice(0, 8);
+  }, [normalizedSearch, products]);
+
+  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+    if (searchResults.length > 0) {
+      navigate(`/product/${searchResults[0].id}`);
+    } else {
+      navigate(`/request-product?q=${encodeURIComponent(trimmed)}`);
+    }
+  };
+
   return (
     <PageTransition className="min-h-screen bg-page">
       <Navbar />
       <main className="mx-auto flex max-w-[1500px] flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
+        {/* Search Bar */}
+        <section className="relative z-10">
+          <form onSubmit={handleSearchSubmit} className="flex gap-2">
+            <div className="relative flex-1">
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search for pet food, treats, toys, brands…"
+                className="input w-full bg-white py-3 pl-4 pr-10 text-sm shadow-soft"
+                aria-label="Search products"
+              />
+            </div>
+            <button type="submit" className="btn-primary px-5 py-3 text-sm">
+              Search
+            </button>
+          </form>
+
+          {normalizedSearch ? (
+            <div className="mt-2 rounded-2xl border border-brand-100 bg-white p-3 shadow-card">
+              {searchResults.length ? (
+                <div className="divide-y divide-gray-100">
+                  {searchResults.map((product) => (
+                    <Link
+                      key={product.id}
+                      to={`/product/${product.id}`}
+                      className="flex items-center justify-between gap-3 rounded-xl p-2.5 transition hover:bg-brand-50/60"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={product.image}
+                          alt={product.name}
+                          className="h-12 w-12 shrink-0 rounded-lg border border-gray-100 object-cover"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-ink">{product.name}</p>
+                          <p className="text-xs text-muted">
+                            {product.brand || product.category}
+                            {product.weight ? ` · ${product.weight}` : ""}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-sm font-extrabold text-brand-700">
+                        {formatInr(calculateDiscountedPrice(product.price, product.discount))}
+                      </span>
+                    </Link>
+                  ))}
+                  <div className="pt-2.5 text-right">
+                    <Link
+                      to={`/request-product?q=${encodeURIComponent(searchQuery.trim())}`}
+                      className="text-xs font-semibold text-brand-700 hover:underline"
+                    >
+                      Not what you&apos;re looking for? Request a product →
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-between gap-3 py-4 text-center sm:flex-row sm:text-left px-2">
+                  <div>
+                    <p className="text-sm font-bold text-ink">
+                      No products found for &ldquo;{searchQuery.trim()}&rdquo;
+                    </p>
+                    <p className="text-xs text-muted">
+                      Tell us what you&apos;re looking for and we&apos;ll try to stock it for you.
+                    </p>
+                  </div>
+                  <Link
+                    to={`/request-product?q=${encodeURIComponent(searchQuery.trim())}`}
+                    className="btn-primary shrink-0 px-4 py-2 text-xs"
+                  >
+                    + Request This Product
+                  </Link>
+                </div>
+              )}
+            </div>
+          ) : null}
+        </section>
+
         <BannerSlider banners={sortedBanners} />
+
+        {/* Quick Banner Actions: Request a Product & Requested Products */}
+        <section className="grid gap-3 sm:grid-cols-2">
+          <Link
+            to="/request-product"
+            className="flex items-center justify-between gap-4 rounded-2xl border border-brand-200 bg-gradient-to-r from-brand-50 to-white p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card"
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-100 text-2xl">
+                ➕
+              </span>
+              <div>
+                <p className="text-sm font-extrabold text-ink">Request a Product</p>
+                <p className="text-xs text-muted">Can&apos;t find an item? Tell us what your pet needs</p>
+              </div>
+            </div>
+            <span className="text-sm font-bold text-brand-700">→</span>
+          </Link>
+
+          <Link
+            to="/requested-products"
+            className="flex items-center justify-between gap-4 rounded-2xl border border-brand-200 bg-gradient-to-r from-amber-50/70 to-white p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card"
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100 text-2xl">
+                📝
+              </span>
+              <div>
+                <p className="text-sm font-extrabold text-ink">Requested Products</p>
+                <p className="text-xs text-muted">
+                  View all requests{requestedCount ? ` (${requestedCount})` : ""} &amp; update quantities
+                </p>
+              </div>
+            </div>
+            <span className="text-sm font-bold text-brand-700">→</span>
+          </Link>
+        </section>
 
         <CategoryChips />
 

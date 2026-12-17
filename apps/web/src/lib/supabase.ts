@@ -31,6 +31,7 @@ import {
   User,
 } from "@/types";
 import { calculateDiscountedPrice, isManufactureDateInvalid, isProductExpired } from "@/lib/commerce";
+import { deleteMediaFromR2ByUrl, invalidateCatalogCacheApi, uploadMediaToR2 } from "@/lib/mediaApi";
 
 function getEnvValue(...keys: string[]): string | undefined {
   for (const key of keys) {
@@ -49,7 +50,6 @@ const supabaseBucket =
   getEnvValue("VITE_SUPABASE_BUCKET", "NEXT_PUBLIC_SUPABASE_BUCKET") ?? "product-images";
 const bannerBucket =
   getEnvValue("VITE_SUPABASE_BANNER_BUCKET", "NEXT_PUBLIC_SUPABASE_BANNER_BUCKET") ?? "banners";
-const razorpayKeyId = getEnvValue("VITE_RAZORPAY_KEY_ID", "NEXT_PUBLIC_RAZORPAY_KEY_ID");
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
@@ -219,18 +219,6 @@ type SupabaseOrderRow = {
   delivery_time: string | null;
   created_at: string;
   items: SupabaseOrderItemRow[] | null;
-};
-
-type CreateRazorpayOrderResponse = {
-  razorpayOrderId: string;
-  amountPaise: number;
-  currency: string;
-  key: string;
-  deliveryFeeInr: number;
-};
-
-type VerifyRazorpayPaymentResponse = {
-  order: SupabaseOrderRow;
 };
 
 type SearchDeliveryAddressesResponse = {
@@ -424,14 +412,6 @@ function requireSupabaseClient(): SupabaseClient {
   }
 
   return supabase;
-}
-
-function requireRazorpayKeyId(): string {
-  if (!razorpayKeyId) {
-    throw new Error("Razorpay is not configured. Add NEXT_PUBLIC_RAZORPAY_KEY_ID to continue.");
-  }
-
-  return razorpayKeyId;
 }
 
 async function extractFunctionErrorMessage(issue: unknown, fallback: string): Promise<string> {
@@ -707,15 +687,39 @@ function mapRowToSavedAddress(row: SupabaseAddressRow): SavedAddress {
 async function getCurrentAuthUser(): Promise<SupabaseAuthUser | null> {
   const client = requireSupabaseClient();
   const {
+    data: { session },
+  } = await client.auth.getSession();
+
+  if (!session) {
+    return null;
+  }
+
+  const {
     data: { user },
     error,
   } = await client.auth.getUser();
 
   if (error) {
+    if (error.name === "AuthSessionMissingError") {
+      return null;
+    }
     throw error;
   }
 
   return user;
+}
+
+async function getCurrentAccessToken(): Promise<string> {
+  const client = requireSupabaseClient();
+  const {
+    data: { session },
+  } = await client.auth.getSession();
+
+  if (!session?.access_token) {
+    throw new Error("Sign in as an approved admin to continue.");
+  }
+
+  return session.access_token;
 }
 
 async function getCurrentProfileRow(): Promise<SupabaseProfileRow | null> {
@@ -1301,31 +1305,6 @@ async function fetchProductsByIds(
   return attempt(LEGACY_PRODUCT_SELECT);
 }
 
-async function loadRazorpayCheckoutScript(): Promise<void> {
-  if (window.Razorpay) {
-    return;
-  }
-
-  await new Promise<void>((resolve, reject) => {
-    const existingScript = document.querySelector<HTMLScriptElement>('script[data-razorpay="checkout"]');
-    if (existingScript) {
-      existingScript.addEventListener("load", () => resolve(), { once: true });
-      existingScript.addEventListener("error", () => reject(new Error("Unable to load Razorpay checkout.")), {
-        once: true,
-      });
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.async = true;
-    script.dataset.razorpay = "checkout";
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Unable to load Razorpay checkout."));
-    document.body.appendChild(script);
-  });
-}
-
 async function fetchProductById(productId: string): Promise<Product> {
   const client = requireSupabaseClient();
   const attempt = async (selectClause: string): Promise<Product> => {
@@ -1431,107 +1410,20 @@ export async function uploadImageToSupabase(
   file: File,
   onProgress?: (value: number) => void,
 ): Promise<string> {
-  const client = requireSupabaseClient();
   validateImageUpload(file);
-  const contentType = resolveImageMimeType(file)!;
-
-  let progress = 8;
-  onProgress?.(progress);
-
-  const interval = window.setInterval(() => {
-    progress = Math.min(progress + 12, 90);
-    onProgress?.(progress);
-  }, 120);
-
-  const uploadAsset = async (bucketName: string, folder: string): Promise<string> => {
-    const path = buildStoragePath(folder, file);
-    const { error } = await client.storage.from(bucketName).upload(path, file, {
-      cacheControl: "31536000",
-      contentType,
-      upsert: false,
-    });
-
-    if (error) {
-      throw error;
-    }
-
-    const { data } = client.storage.from(bucketName).getPublicUrl(path);
-    return data.publicUrl;
-  };
-
-  try {
-    const publicUrl = await uploadAsset(supabaseBucket, "products");
-    onProgress?.(100);
-    return publicUrl;
-  } catch (issue) {
-    onProgress?.(0);
-    throw issue instanceof Error ? issue : new Error("Upload failed.");
-  } finally {
-    window.clearInterval(interval);
-  }
+  const accessToken = await getCurrentAccessToken();
+  const uploaded = await uploadMediaToR2(file, "products", accessToken, onProgress);
+  return uploaded.url;
 }
 
 export async function uploadBannerImageToSupabase(
   file: File,
   onProgress?: (value: number) => void,
 ): Promise<string> {
-  const client = requireSupabaseClient();
   validateImageUpload(file);
-  const contentType = resolveImageMimeType(file)!;
-
-  let progress = 8;
-  onProgress?.(progress);
-
-  const interval = window.setInterval(() => {
-    progress = Math.min(progress + 10, 90);
-    onProgress?.(progress);
-  }, 120);
-
-  const uploadAsset = async (bucketName: string): Promise<string> => {
-    const path = buildStoragePath("banners", file);
-    const { error } = await client.storage.from(bucketName).upload(path, file, {
-      cacheControl: "31536000",
-      contentType,
-      upsert: false,
-    });
-
-    if (error) {
-      throw error;
-    }
-
-    const { data } = client.storage.from(bucketName).getPublicUrl(path);
-    return data.publicUrl;
-  };
-
-  try {
-    try {
-      const publicUrl = await uploadAsset(bannerBucket);
-      onProgress?.(100);
-      return publicUrl;
-    } catch (issue) {
-      if (bannerBucket !== supabaseBucket && isMissingStorageBucketError(issue, bannerBucket)) {
-        if (isDevelopment) {
-          console.warn("[banners][supabase] banner bucket missing, falling back to product bucket", {
-            bannerBucket,
-            fallbackBucket: supabaseBucket,
-          });
-        }
-        const publicUrl = await uploadAsset(supabaseBucket);
-        onProgress?.(100);
-        return publicUrl;
-      }
-
-      throw issue;
-    }
-  } catch (issue) {
-    onProgress?.(0);
-    if (issue instanceof Error) {
-      throw issue;
-    }
-    throw new Error("Upload failed.");
-  } finally {
-    window.clearInterval(interval);
-  }
+  const accessToken = await getCurrentAccessToken();
+  const uploaded = await uploadMediaToR2(file, "banners", accessToken, onProgress);
+  return uploaded.url;
 }
 
 export async function fetchCurrentUserFromSupabase(): Promise<User | null> {
@@ -1561,6 +1453,299 @@ export async function signInWithSupabase(
 
   if (!user) {
     throw new Error("Your profile was not found. Apply the Supabase migrations before signing in.");
+  }
+
+  return {
+    user,
+    session: data.session,
+  };
+}
+
+export type ProductRequestFrequency = "weekly" | "monthly" | "occasionally" | "one_time";
+
+export type ProductRequestPayload = {
+  productName: string;
+  petCategory: string;
+  brand?: string;
+  weightOrSize?: string;
+  neededFrequency: ProductRequestFrequency;
+  details: string;
+  whatsappNumber?: string;
+  imageFile?: File | null;
+};
+
+export type PublicProductRequest = {
+  id: string;
+  productName: string;
+  petCategory: string;
+  brand: string;
+  weightOrSize: string;
+  neededFrequency: ProductRequestFrequency;
+  details: string;
+  imageUrl: string;
+  requestCount: number;
+  status: string;
+  isMine: boolean;
+  createdAt: string;
+};
+
+const LOCAL_PRODUCT_REQUESTS_KEY = "happypets_product_requests";
+
+function normalizeRequestFrequency(value: unknown): ProductRequestFrequency {
+  if (value === "weekly" || value === "monthly" || value === "occasionally" || value === "one_time") {
+    return value;
+  }
+  return "monthly";
+}
+
+function readLocalProductRequests(): PublicProductRequest[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_PRODUCT_REQUESTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item) => ({
+      id: String(item.id ?? `local_${Date.now()}`),
+      productName: String(item.productName ?? ""),
+      petCategory: String(item.petCategory ?? ""),
+      brand: String(item.brand ?? ""),
+      weightOrSize: String(item.weightOrSize ?? ""),
+      neededFrequency: normalizeRequestFrequency(item.neededFrequency),
+      details: String(item.details ?? ""),
+      imageUrl: String(item.imageUrl ?? ""),
+      requestCount: typeof item.requestCount === "number" && item.requestCount >= 1 ? item.requestCount : 1,
+      status: String(item.status ?? "pending"),
+      isMine: true,
+      createdAt: String(item.createdAt ?? new Date().toISOString()),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchPublicProductRequestsFromSupabase(): Promise<PublicProductRequest[]> {
+  const localRequests = readLocalProductRequests();
+  const client = supabase;
+  if (!client) {
+    return localRequests;
+  }
+
+  try {
+    const { data, error } = await client
+      .from("public_product_requests")
+      .select(
+        "id, product_name, pet_category, brand, weight_or_size, needed_frequency, details, image_url, request_count, status, is_mine, created_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(24);
+
+    if (error || !data) {
+      return localRequests;
+    }
+
+    const remoteRequests: PublicProductRequest[] = data.map((row) => ({
+      id: String(row.id),
+      productName: String(row.product_name ?? ""),
+      petCategory: String(row.pet_category ?? ""),
+      brand: String(row.brand ?? ""),
+      weightOrSize: String(row.weight_or_size ?? ""),
+      neededFrequency: normalizeRequestFrequency(row.needed_frequency),
+      details: String(row.details ?? ""),
+      imageUrl: String(row.image_url ?? ""),
+      requestCount: typeof row.request_count === "number" && row.request_count >= 1 ? row.request_count : 1,
+      status: String(row.status ?? "pending"),
+      isMine: Boolean(row.is_mine),
+      createdAt: String(row.created_at ?? ""),
+    }));
+
+    return [...remoteRequests, ...localRequests];
+  } catch {
+    return localRequests;
+  }
+}
+
+export async function updateProductRequestQuantityInSupabase(requestId: string, delta: -1 | 1): Promise<number> {
+  if (requestId.startsWith("local_")) {
+    const localRequests = readLocalProductRequests();
+    let updatedCount = 1;
+    const next = localRequests.map((item) => {
+      if (item.id !== requestId) return item;
+      updatedCount = Math.max(1, item.requestCount + delta);
+      return { ...item, requestCount: updatedCount };
+    });
+    try {
+      localStorage.setItem(LOCAL_PRODUCT_REQUESTS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+    return updatedCount;
+  }
+
+  const client = requireSupabaseClient();
+  const { data, error } = await client.rpc("update_product_request_quantity", {
+    p_request_id: requestId,
+    p_delta: delta,
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  return typeof data === "number" ? data : 1;
+}
+
+export async function deleteProductRequestInSupabase(requestId: string, reason: string): Promise<void> {
+  const trimmedReason = reason.trim();
+  if (trimmedReason.length < 2) {
+    throw new Error("Please select a reason for deleting this request.");
+  }
+
+  if (requestId.startsWith("local_")) {
+    const localRequests = readLocalProductRequests().filter((item) => item.id !== requestId);
+    try {
+      localStorage.setItem(LOCAL_PRODUCT_REQUESTS_KEY, JSON.stringify(localRequests));
+    } catch {
+      // Ignore storage quota errors
+    }
+    return;
+  }
+
+  const client = requireSupabaseClient();
+  const { error } = await client.rpc("delete_product_request", {
+    p_request_id: requestId,
+    p_reason: trimmedReason,
+  });
+
+  if (error) {
+    throw error;
+  }
+}
+
+export async function submitProductRequestInSupabase(payload: ProductRequestPayload): Promise<void> {
+  const client = supabase;
+  let imageUrl: string | null = null;
+
+  if (client && payload.imageFile) {
+    try {
+      const ext = payload.imageFile.name.split(".").pop()?.replace(/[^a-zA-Z0-9]/g, "") || "png";
+      const filePath = `product-requests/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error: uploadError } = await client.storage.from(productBucket).upload(filePath, payload.imageFile, {
+        upsert: false,
+      });
+      if (!uploadError) {
+        const { data: publicUrlData } = client.storage.from(productBucket).getPublicUrl(filePath);
+        imageUrl = publicUrlData.publicUrl;
+      }
+    } catch {
+      // Optional image upload failure should not block the request submission
+    }
+  }
+
+  if (client) {
+    const authUser = await getCurrentAuthUser().catch(() => null);
+    const { error } = await client.from("product_requests").insert({
+      user_id: authUser?.id ?? null,
+      product_name: payload.productName.trim(),
+      pet_category: payload.petCategory.trim() || null,
+      brand: payload.brand?.trim() || null,
+      weight_or_size: payload.weightOrSize?.trim() || null,
+      needed_frequency: payload.neededFrequency,
+      details: payload.details.trim(),
+      image_url: imageUrl,
+      whatsapp_number: payload.whatsappNumber?.trim() || null,
+    });
+
+    if (!error) {
+      return;
+    }
+  }
+
+  try {
+    const key = "happypets_product_requests";
+    const existing = JSON.parse(localStorage.getItem(key) || "[]");
+    const next = Array.isArray(existing) ? existing : [];
+    next.push({
+      id: `local_${Date.now()}`,
+      productName: payload.productName.trim(),
+      petCategory: payload.petCategory.trim(),
+      brand: payload.brand?.trim() || "",
+      weightOrSize: payload.weightOrSize?.trim() || "",
+      neededFrequency: payload.neededFrequency,
+      details: payload.details.trim(),
+      whatsappNumber: payload.whatsappNumber?.trim() || "",
+      createdAt: new Date().toISOString(),
+    });
+    localStorage.setItem(key, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function normalizeWhatsAppPhone(input: string): string {
+  const digits = input.replace(/\D/g, "");
+  const tenDigits = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+  if (!/^\d{10}$/.test(tenDigits)) {
+    throw new Error("Enter a valid 10-digit WhatsApp mobile number.");
+  }
+  return `+91${tenDigits}`;
+}
+
+export async function sendWhatsAppOtpWithSupabase(mobileNumber: string): Promise<void> {
+  const client = requireSupabaseClient();
+  const phone = normalizeWhatsAppPhone(mobileNumber);
+  const { error } = await client.auth.signInWithOtp({
+    phone,
+    options: {
+      channel: "whatsapp",
+    },
+  });
+
+  if (error) {
+    throw error;
+  }
+}
+
+export async function verifyWhatsAppOtpWithSupabase(
+  mobileNumber: string,
+  otp: string,
+): Promise<{ user: User; session: Session }> {
+  const client = requireSupabaseClient();
+  const phone = normalizeWhatsAppPhone(mobileNumber);
+  const token = otp.trim();
+  if (!/^\d{4,8}$/.test(token)) {
+    throw new Error("Enter the verification code sent to your WhatsApp.");
+  }
+
+  const { data, error } = await client.auth.verifyOtp({
+    phone,
+    token,
+    type: "sms",
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  if (!data.session || !data.user) {
+    throw new Error("Verification succeeded, but no active session was returned.");
+  }
+
+  await client
+    .from("profiles")
+    .upsert(
+      {
+        id: data.user.id,
+        full_name: `Customer ${phone.slice(-4)}`,
+        role: "customer",
+        approved: true,
+        last_login_at: new Date().toISOString(),
+      },
+      { onConflict: "id" },
+    );
+
+  const user = await fetchCurrentUserFromSupabase();
+  if (!user) {
+    throw new Error("Unable to load your profile after WhatsApp verification.");
   }
 
   return {
@@ -1618,6 +1803,62 @@ export async function signOutFromSupabase(): Promise<void> {
 export async function fetchProductsFromSupabase(): Promise<Product[]> {
   const client = requireSupabaseClient();
   const profile = await getCurrentProfileRow();
+
+  // Route public/customer catalog reads through the Cloudflare + Redis cache-aside API
+  if (!profile || profile.role === "customer") {
+    try {
+      const res = await fetch("/api/catalog/products");
+      if (res.ok) {
+        const payload = (await res.json()) as {
+          products?: SupabaseProductRow[];
+          inventories?: Array<{
+            id: string;
+            product_id: string;
+            shop_id: string;
+            stock_quantity: number;
+            is_active: boolean;
+            shop?: { id: string; name: string; status: string; origin_lat?: number | null; origin_lng?: number | null } | null;
+          }>;
+        };
+        if (Array.isArray(payload.products)) {
+          const inventoryMap = new Map<string, ProductShopInventory[]>();
+          (payload.inventories ?? []).forEach((row) => {
+            if (!row.shop || row.shop.status !== "active") return;
+            const list = inventoryMap.get(row.product_id) ?? [];
+            list.push({
+              id: row.id,
+              shopId: row.shop_id,
+              shopName: row.shop.name,
+              stockQuantity: row.stock_quantity,
+              isActive: row.is_active,
+              originLat: row.shop.origin_lat ?? null,
+              originLng: row.shop.origin_lng ?? null,
+            });
+            inventoryMap.set(row.product_id, list);
+          });
+
+          return payload.products
+            .map((row) => {
+              const product = mapRowToProduct(row);
+              const inventories = inventoryMap.get(product.id) ?? [];
+              if (!inventories.length) return product;
+              const activeQty = inventories
+                .filter((i) => i.isActive)
+                .reduce((sum, i) => sum + i.stockQuantity, 0);
+              return { ...product, shopInventories: inventories, quantity: activeQty };
+            })
+            .filter((product) => {
+              const inventories = product.shopInventories ?? [];
+              if (!inventories.length) return product.quantity > 0;
+              return inventories.some((i) => i.isActive && i.stockQuantity > 0);
+            });
+        }
+      }
+    } catch {
+      // Fall back to direct Supabase REST when /api/catalog/* is unavailable (e.g., plain Vite dev)
+    }
+  }
+
   const applyScope = async (selectClause: string): Promise<Product[]> => {
     let query = client.from("products").select(selectClause).order("position").order("name");
 
@@ -1774,39 +2015,48 @@ export async function createProductInSupabase(
     }
   };
 
-  try {
-    const productId = await insertProduct(fullPayload);
-    await saveInventories(productId);
-    return fetchProductById(productId);
-  } catch (issue) {
-    if (!isMissingProductEnhancementColumnError(issue)) {
-      throw toError(issue, "Unable to save product.");
+  const savedId = await (async (): Promise<string> => {
+    try {
+      const productId = await insertProduct(fullPayload);
+      await saveInventories(productId);
+      return productId;
+    } catch (issue) {
+      if (!isMissingProductEnhancementColumnError(issue)) {
+        throw toError(issue, "Unable to save product.");
+      }
     }
+
+    try {
+      const productId = await insertProduct(lifeStagePayload);
+      await saveInventories(productId);
+      return productId;
+    } catch (issue) {
+      if (!isMissingProductEnhancementColumnError(issue)) {
+        throw toError(issue, "Unable to save product.");
+      }
+    }
+
+    try {
+      const productId = await insertProduct(enhancedPayload);
+      await saveInventories(productId);
+      return productId;
+    } catch (issue) {
+      if (!isMissingProductEnhancementColumnError(issue)) {
+        throw toError(issue, "Unable to save product.");
+      }
+    }
+
+    const productId = await insertProduct(legacyPayload);
+    await saveInventories(productId);
+    return productId;
+  })();
+
+  const accessToken = await getCurrentAccessToken().catch(() => null);
+  if (accessToken) {
+    await invalidateCatalogCacheApi(accessToken, { productId: savedId, includeProducts: true });
   }
 
-  try {
-    const productId = await insertProduct(lifeStagePayload);
-    await saveInventories(productId);
-    return fetchProductById(productId);
-  } catch (issue) {
-    if (!isMissingProductEnhancementColumnError(issue)) {
-      throw toError(issue, "Unable to save product.");
-    }
-  }
-
-  try {
-    const productId = await insertProduct(enhancedPayload);
-    await saveInventories(productId);
-    return fetchProductById(productId);
-  } catch (issue) {
-    if (!isMissingProductEnhancementColumnError(issue)) {
-      throw toError(issue, "Unable to save product.");
-    }
-  }
-
-  const productId = await insertProduct(legacyPayload);
-  await saveInventories(productId);
-  return fetchProductById(productId);
+  return fetchProductById(savedId);
 }
 
 export async function updateProductInSupabase(
@@ -1905,46 +2155,112 @@ export async function updateProductInSupabase(
     }
   };
 
+  // Fetch existing images before updating so replaced R2 objects are deleted only after DB write succeeds
+  const { data: previousProduct } = await client
+    .from("products")
+    .select("images")
+    .eq("id", productId)
+    .maybeSingle();
+  const previousImages = Array.isArray((previousProduct as { images?: unknown } | null)?.images)
+    ? ((previousProduct as { images: unknown[] }).images.filter((v): v is string => typeof v === "string"))
+    : [];
+
+  let updated = false;
   try {
     await updateProduct(fullPayload);
+    await saveInventories();
+    updated = true;
   } catch (issue) {
     if (!isMissingProductEnhancementColumnError(issue)) {
       throw toError(issue, "Unable to save product.");
     }
   }
 
-  try {
-    await updateProduct(lifeStagePayload);
-  } catch (issue) {
-    if (!isMissingProductEnhancementColumnError(issue)) {
-      throw toError(issue, "Unable to save product.");
+  if (!updated) {
+    try {
+      await updateProduct(lifeStagePayload);
+      await saveInventories();
+      updated = true;
+    } catch (issue) {
+      if (!isMissingProductEnhancementColumnError(issue)) {
+        throw toError(issue, "Unable to save product.");
+      }
     }
   }
 
-  try {
-    await updateProduct(enhancedPayload);
-  } catch (issue) {
-    if (!isMissingProductEnhancementColumnError(issue)) {
-      throw toError(issue, "Unable to save product.");
+  if (!updated) {
+    try {
+      await updateProduct(enhancedPayload);
+      await saveInventories();
+      updated = true;
+    } catch (issue) {
+      if (!isMissingProductEnhancementColumnError(issue)) {
+        throw toError(issue, "Unable to save product.");
+      }
     }
   }
 
-  await updateProduct(legacyPayload);
-  await saveInventories();
+  if (!updated) {
+    await updateProduct(legacyPayload);
+    await saveInventories();
+  }
+
+  // Strictly invalidate Redis and clean up replaced R2 images only after Supabase write succeeded
+  const nextImagesSet = new Set([product.image, ...(product.gallery ?? [])].filter(Boolean));
+  const removedImages = previousImages.filter((url) => !nextImagesSet.has(url));
+  const accessToken = await getCurrentAccessToken().catch(() => null);
+  if (accessToken) {
+    await invalidateCatalogCacheApi(accessToken, { productId, includeProducts: true });
+    for (const oldUrl of removedImages) {
+      await deleteMediaFromR2ByUrl(oldUrl, accessToken);
+    }
+  }
 
   return fetchProductById(productId);
 }
 
 export async function deleteProductFromSupabase(productId: string): Promise<void> {
   const client = requireSupabaseClient();
+  const { data: previousProduct } = await client
+    .from("products")
+    .select("images")
+    .eq("id", productId)
+    .maybeSingle();
+  const previousImages = Array.isArray((previousProduct as { images?: unknown } | null)?.images)
+    ? ((previousProduct as { images: unknown[] }).images.filter((v): v is string => typeof v === "string"))
+    : [];
+
   const { error } = await client.from("products").update({ is_active: false }).eq("id", productId);
 
   if (error) {
     throw error;
   }
+
+  const accessToken = await getCurrentAccessToken().catch(() => null);
+  if (accessToken) {
+    await invalidateCatalogCacheApi(accessToken, { productId, includeProducts: true });
+    for (const oldUrl of previousImages) {
+      await deleteMediaFromR2ByUrl(oldUrl, accessToken);
+    }
+  }
 }
 
 export async function fetchBannersFromSupabase(): Promise<Banner[]> {
+  try {
+    const res = await fetch("/api/catalog/banners");
+    if (res.ok) {
+      const payload = (await res.json()) as { banners?: SupabaseBannerRow[] };
+      if (Array.isArray(payload.banners)) {
+        return payload.banners
+          .map((row) => mapRowToBanner(row))
+          .filter((banner) => banner.position >= 1 && banner.position <= 10)
+          .sort((left, right) => left.position - right.position);
+      }
+    }
+  } catch {
+    // Fall back to direct Supabase REST when /api/catalog/banners is unavailable
+  }
+
   const client = requireSupabaseClient();
   const { data, error } = await client.from("banners").select("id, image_url, position").order("position");
 
@@ -1983,7 +2299,7 @@ export async function saveBannerInSupabase(input: Omit<Banner, "id"> & { id?: st
 
   const existingQuery = await client
     .from("banners")
-    .select("id")
+    .select("id, image_url")
     .eq("position", input.position)
     .maybeSingle();
 
@@ -1993,6 +2309,8 @@ export async function saveBannerInSupabase(input: Omit<Banner, "id"> & { id?: st
     }
     throw existingQuery.error;
   }
+
+  const previousBannerUrl = (existingQuery.data as { image_url?: string } | null)?.image_url ?? null;
 
   const payload = {
     image_url: imageUrl,
@@ -2012,11 +2330,26 @@ export async function saveBannerInSupabase(input: Omit<Banner, "id"> & { id?: st
     throw error;
   }
 
+  const accessToken = await getCurrentAccessToken().catch(() => null);
+  if (accessToken) {
+    await invalidateCatalogCacheApi(accessToken, { includeBanners: true });
+    if (previousBannerUrl && previousBannerUrl !== imageUrl) {
+      await deleteMediaFromR2ByUrl(previousBannerUrl, accessToken);
+    }
+  }
+
   return mapRowToBanner(data as SupabaseBannerRow);
 }
 
 export async function deleteBannerFromSupabase(bannerId: string): Promise<void> {
   const client = requireSupabaseClient();
+  const { data: existingBanner } = await client
+    .from("banners")
+    .select("image_url")
+    .eq("id", bannerId)
+    .maybeSingle();
+  const oldImageUrl = (existingBanner as { image_url?: string } | null)?.image_url ?? null;
+
   const { error } = await client.from("banners").delete().eq("id", bannerId);
 
   if (error) {
@@ -2024,6 +2357,14 @@ export async function deleteBannerFromSupabase(bannerId: string): Promise<void> 
       throw new Error("Banner database is not set up. Apply the Supabase banner migrations.");
     }
     throw error;
+  }
+
+  const accessToken = await getCurrentAccessToken().catch(() => null);
+  if (accessToken) {
+    await invalidateCatalogCacheApi(accessToken, { includeBanners: true });
+    if (oldImageUrl) {
+      await deleteMediaFromR2ByUrl(oldImageUrl, accessToken);
+    }
   }
 }
 
@@ -2857,91 +3198,9 @@ export async function placeOrderInSupabase(
 
   selectedItems.forEach((item) => validateCartProductAvailability(item.product, item.quantity));
 
-  const currentUser = await fetchCurrentUserFromSupabase();
-  const { data: createData, error: createError } = await client.functions.invoke<CreateRazorpayOrderResponse>(
-    "create-razorpay-order",
-    {
-      body: {
-        couponCode: coupon?.code ?? null,
-        deliveryQuoteId: checkout.deliveryQuoteId,
-      },
-    },
-  );
-
-  if (createError) {
-    throw new Error(await extractFunctionErrorMessage(createError, "Unable to create the Razorpay checkout session."));
-  }
-
-  const checkoutSession = createData;
-  if (!checkoutSession) {
-    throw new Error("Unable to create the Razorpay checkout session.");
-  }
-
-  await loadRazorpayCheckoutScript();
-  const key = checkoutSession.key || requireRazorpayKeyId();
-
-  return new Promise<OrderRecord>((resolve, reject) => {
-    if (!window.Razorpay) {
-      reject(new Error("Razorpay checkout failed to initialize."));
-      return;
-    }
-
-    const checkoutInstance = new window.Razorpay({
-      key,
-      amount: checkoutSession.amountPaise,
-      currency: checkoutSession.currency,
-      name: "HappyPets",
-      description: "Complete your HappyPets order",
-      order_id: checkoutSession.razorpayOrderId,
-      prefill: {
-        name: currentUser?.name,
-        email: currentUser?.email,
-        contact: checkout.mobileNumber,
-      },
-      notes: {
-        address: checkout.address,
-        delivery_time: checkout.deliveryTime,
-      },
-      theme: {
-        color: "#2F4F6F",
-      },
-      modal: {
-        ondismiss: () => reject(new Error("Payment was cancelled before completion.")),
-      },
-      handler: async (paymentResponse) => {
-        try {
-          const { data, error } = await client.functions.invoke<VerifyRazorpayPaymentResponse>(
-            "verify-razorpay-payment",
-            {
-              body: {
-                ...paymentResponse,
-                checkout,
-                couponCode: coupon?.code ?? null,
-              },
-            },
-          );
-
-          if (error) {
-            throw new Error(await extractFunctionErrorMessage(error, "Unable to verify payment."));
-          }
-
-          if (!data?.order) {
-            throw new Error("Payment verification completed, but no order was returned.");
-          }
-
-          resolve(mapRowToOrder(data.order));
-        } catch (issue) {
-          reject(issue instanceof Error ? issue : new Error("Unable to verify payment."));
-        }
-      },
-    });
-
-    checkoutInstance.on?.("payment.failed", (response) => {
-      reject(new Error(response.error?.description ?? "Payment failed."));
-    });
-
-    checkoutInstance.open();
-  });
+  void client;
+  void coupon;
+  throw new Error("Payment gateway is not configured yet.");
 }
 
 export async function fetchOrdersFromSupabase(): Promise<OrderRecord[]> {

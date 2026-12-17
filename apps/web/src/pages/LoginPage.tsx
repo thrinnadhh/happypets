@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { motion } from "framer-motion";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PageTransition } from "@/components/common/PageTransition";
 import { getDefaultRoute, useAuth } from "@/contexts/AuthContext";
 import { SignupRole } from "@/types";
@@ -21,10 +21,14 @@ const roles = [
 ];
 
 export function LoginPage(): JSX.Element {
-  const { login, register } = useAuth();
+  const { login, register, sendWhatsAppOtp, verifyWhatsAppOtp } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [authChannel, setAuthChannel] = useState<"whatsapp" | "staff">("whatsapp");
   const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mobileNumber, setMobileNumber] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
   const [name, setName] = useState("");
   const [role, setRole] = useState<SignupRole>("customer");
   const [email, setEmail] = useState("");
@@ -39,9 +43,22 @@ export function LoginPage(): JSX.Element {
     setError("");
     setNotice("");
     try {
+      const redirectTo = (location.state as { from?: Location })?.from?.pathname;
+
+      if (authChannel === "whatsapp") {
+        if (!otpSent) {
+          await sendWhatsAppOtp(mobileNumber);
+          setOtpSent(true);
+          setNotice(`WhatsApp verification code sent to +91 ${mobileNumber.trim()}.`);
+        } else {
+          const user = await verifyWhatsAppOtp(mobileNumber, otpCode);
+          navigate(redirectTo ?? getDefaultRoute(user), { replace: true });
+        }
+        return;
+      }
+
       if (mode === "login") {
         const user = await login({ email, password });
-        const redirectTo = (location.state as { from?: Location })?.from?.pathname;
         navigate(redirectTo ?? getDefaultRoute(user), { replace: true });
       } else {
         const result = await register({ name, email, password, role });
@@ -56,9 +73,11 @@ export function LoginPage(): JSX.Element {
       setError(
         issue instanceof Error
           ? issue.message
-          : mode === "login"
-            ? "Unable to sign in."
-            : "Unable to create your account.",
+          : authChannel === "whatsapp"
+            ? "Unable to verify WhatsApp number."
+            : mode === "login"
+              ? "Unable to sign in."
+              : "Unable to create your account.",
       );
     } finally {
       setSubmitting(false);
@@ -139,114 +158,215 @@ export function LoginPage(): JSX.Element {
             </div>
 
             {/* Tab switcher */}
-            <div className="mb-8 flex rounded-xl border border-gray-200 bg-gray-50 p-1">
-              {(["login", "signup"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => { setMode(tab); setError(""); setNotice(""); }}
-                  className={`flex-1 rounded-lg py-2.5 text-sm font-semibold transition-all duration-200 ${
-                    mode === tab
-                      ? "bg-brand-gradient text-ink shadow-glow-sm"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  {tab === "login" ? "Sign In" : "Sign Up"}
-                </button>
-              ))}
+            <div className="mb-6 flex rounded-xl border border-gray-200 bg-gray-50 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthChannel("whatsapp");
+                  setError("");
+                  setNotice("");
+                }}
+                className={`flex-1 rounded-lg py-2.5 text-sm font-semibold transition-all duration-200 ${
+                  authChannel === "whatsapp"
+                    ? "bg-brand-gradient text-ink shadow-glow-sm"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                💬 WhatsApp Login
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthChannel("staff");
+                  setError("");
+                  setNotice("");
+                }}
+                className={`flex-1 rounded-lg py-2.5 text-sm font-semibold transition-all duration-200 ${
+                  authChannel === "staff"
+                    ? "bg-brand-gradient text-ink shadow-glow-sm"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                🏪 Staff / Admin
+              </button>
             </div>
 
-            <h2 className="mb-2 text-2xl font-extrabold text-ink">
-              {mode === "login" ? "Welcome back! 👋" : "Create your account"}
-            </h2>
-            <p className="mb-6 text-sm text-muted">
-              {mode === "login"
-                ? "Sign in to access your HappyPets workspace."
-                : "Join HappyPets and start shopping for your pets."}
-            </p>
+            {authChannel === "whatsapp" ? (
+              <>
+                <h2 className="mb-2 text-2xl font-extrabold text-ink">Sign in with WhatsApp 💬</h2>
+                <p className="mb-6 text-sm text-muted">
+                  Enter your 10-digit WhatsApp mobile number—no Gmail or password needed.
+                </p>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === "signup" && (
-                <>
+                <form onSubmit={handleSubmit} className="space-y-4">
                   <label className="field">
-                    <span>Full Name</span>
+                    <span>WhatsApp Mobile Number (+91)</span>
                     <input
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      value={mobileNumber}
+                      onChange={(e) => {
+                        setMobileNumber(e.target.value);
+                        if (otpSent) {
+                          setOtpSent(false);
+                          setOtpCode("");
+                        }
+                      }}
                       className="input"
-                      placeholder="Your name"
+                      type="tel"
+                      inputMode="numeric"
+                      placeholder="10-digit WhatsApp number"
                       required
                     />
                   </label>
 
-                  <div className="field">
-                    <span>Account Type</span>
-                    <div className="grid grid-cols-2 gap-2">
-                      {roles.map((r) => (
-                        <button
-                          key={r.value}
-                          type="button"
-                          onClick={() => setRole(r.value as SignupRole)}
-                          className={`flex flex-col items-start rounded-xl border p-3 text-left transition-all ${
-                            role === r.value
-                              ? "border-brand-400 bg-brand-50 shadow-glow-sm"
-                              : "border-gray-200 bg-white hover:border-brand-200"
-                          }`}
-                        >
-                          <span className="text-xl">{r.emoji}</span>
-                          <p className="mt-1 text-sm font-semibold text-ink">{r.label}</p>
-                          <p className="text-[11px] text-muted">{r.desc}</p>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
+                  {otpSent && (
+                    <label className="field">
+                      <span>WhatsApp OTP</span>
+                      <input
+                        value={otpCode}
+                        onChange={(e) => setOtpCode(e.target.value)}
+                        className="input"
+                        inputMode="numeric"
+                        placeholder="6-digit verification code"
+                        required
+                      />
+                    </label>
+                  )}
 
-              <label className="field">
-                <span>Email</span>
-                <input
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="input"
-                  type="email"
-                  placeholder="you@example.com"
-                  required
-                />
-              </label>
+                  {notice && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{notice}</p>}
+                  {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
 
-              <label className="field">
-                <span>Password</span>
-                <input
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="input"
-                  type="password"
-                  placeholder="••••••••"
-                  required
-                />
-              </label>
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    disabled={submitting}
+                    className="btn-primary w-full justify-center py-3 text-base disabled:opacity-60"
+                  >
+                    {submitting
+                      ? otpSent
+                        ? "Verifying…"
+                        : "Sending WhatsApp OTP…"
+                      : otpSent
+                        ? "Verify & Continue"
+                        : "Send WhatsApp OTP"}
+                  </motion.button>
+                </form>
+              </>
+            ) : (
+              <>
+                <div className="mb-4 flex rounded-lg border border-gray-200 bg-white p-1">
+                  {(["login", "signup"] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => { setMode(tab); setError(""); setNotice(""); }}
+                      className={`flex-1 rounded-md py-1.5 text-xs font-semibold transition ${
+                        mode === tab ? "bg-gray-100 text-ink" : "text-muted hover:text-ink"
+                      }`}
+                    >
+                      {tab === "login" ? "Sign In" : "Sign Up"}
+                    </button>
+                  ))}
+                </div>
 
-              {notice && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{notice}</p>}
-              {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+                <h2 className="mb-2 text-2xl font-extrabold text-ink">
+                  {mode === "login" ? "Staff Sign In 👋" : "Create Staff Account"}
+                </h2>
+                <p className="mb-6 text-sm text-muted">
+                  {mode === "login"
+                    ? "Sign in with email & password to access admin tools."
+                    : "Request a shop admin account."}
+                </p>
 
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                disabled={submitting}
-                className="btn-primary w-full justify-center py-3 text-base disabled:opacity-60"
-              >
-                {submitting
-                  ? mode === "login" ? "Signing in…" : "Creating account…"
-                  : mode === "login" ? "Sign In" : "Create Account"}
-              </motion.button>
-            </form>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  {mode === "signup" && (
+                    <>
+                      <label className="field">
+                        <span>Full Name</span>
+                        <input
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          className="input"
+                          placeholder="Your name"
+                          required
+                        />
+                      </label>
 
-            {mode === "signup" && (
-              <p className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-800">
-                Admin accounts are created as pending requests. A superadmin must approve them before access is granted.
-              </p>
+                      <div className="field">
+                        <span>Account Type</span>
+                        <div className="grid grid-cols-2 gap-2">
+                          {roles.map((r) => (
+                            <button
+                              key={r.value}
+                              type="button"
+                              onClick={() => setRole(r.value as SignupRole)}
+                              className={`flex flex-col items-start rounded-xl border p-3 text-left transition-all ${
+                                role === r.value
+                                  ? "border-brand-400 bg-brand-50 shadow-glow-sm"
+                                  : "border-gray-200 bg-white hover:border-brand-200"
+                              }`}
+                            >
+                              <span className="text-xl">{r.emoji}</span>
+                              <p className="mt-1 text-sm font-semibold text-ink">{r.label}</p>
+                              <p className="text-[11px] text-muted">{r.desc}</p>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  <label className="field">
+                    <span>Email</span>
+                    <input
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="input"
+                      type="email"
+                      placeholder="you@example.com"
+                      required
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span>Password</span>
+                    <input
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="input"
+                      type="password"
+                      placeholder="••••••••"
+                      required
+                    />
+                  </label>
+
+                  {notice && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{notice}</p>}
+                  {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    disabled={submitting}
+                    className="btn-primary w-full justify-center py-3 text-base disabled:opacity-60"
+                  >
+                    {submitting
+                      ? mode === "login" ? "Signing in…" : "Creating account…"
+                      : mode === "login" ? "Sign In" : "Create Account"}
+                  </motion.button>
+                </form>
+
+                {mode === "signup" && (
+                  <p className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-800">
+                    Admin accounts are created as pending requests. A superadmin must approve them before access is granted.
+                  </p>
+                )}
+              </>
             )}
+
+            <div className="mt-6 text-center">
+              <Link to="/customer/home" className="text-sm font-semibold text-brand-700 hover:underline">
+                Browse the shop without signing in →
+              </Link>
+            </div>
 
             <div className="mt-8 grid grid-cols-3 gap-3">
               {[

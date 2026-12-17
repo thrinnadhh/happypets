@@ -1,6 +1,6 @@
 # Public Environment Variables
 # Safe to commit as a template.
-# Safe to store in GitHub Actions / Vercel public env / local .env.local.
+# Safe to store in GitHub Actions / Cloudflare Pages public env / local .env.local.
 # Do NOT put private secrets in this file.
 
 # Frontend app URL

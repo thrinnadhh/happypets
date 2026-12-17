@@ -163,8 +163,6 @@ export interface Order {
   status: OrderStatus;
   payment_status: PaymentStatus;
   payment_method: PaymentMethod;
-  razorpay_order_id?: string;
-  razorpay_payment_id?: string;
   total_amount: number;
   subtotal: number;
   tax_amount: number;

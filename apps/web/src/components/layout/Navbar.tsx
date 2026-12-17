@@ -116,25 +116,31 @@ export function Navbar(): JSX.Element {
           <div className="flex items-center gap-2">
             <FavoritesBtn count={favorites.length} />
             <CartBtn count={itemCount} />
-            <NavLink
-              to="/profile"
-              className={({ isActive }) =>
-                `hidden items-center gap-2 rounded-lg px-3 py-1.5 transition-all md:flex ${
-                  isActive ? "bg-brand-50" : "hover:bg-brand-50"
-                }`
-              }
-            >
-              <div
-                className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-ink"
-                style={{ background: "linear-gradient(135deg, #0df2f2, #00a8a8)" }}
+            {user ? (
+              <NavLink
+                to="/profile"
+                className={({ isActive }) =>
+                  `hidden items-center gap-2 rounded-lg px-3 py-1.5 transition-all md:flex ${
+                    isActive ? "bg-brand-50" : "hover:bg-brand-50"
+                  }`
+                }
               >
-                {user?.name?.charAt(0)?.toUpperCase() ?? "U"}
-              </div>
-              <div className="hidden text-left xl:block">
-                <p className="text-sm font-semibold text-ink leading-none">{user?.name}</p>
-                <p className="text-[11px] text-muted">{user?.email}</p>
-              </div>
-            </NavLink>
+                <div
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-ink"
+                  style={{ background: "linear-gradient(135deg, #0df2f2, #00a8a8)" }}
+                >
+                  {user.name?.charAt(0)?.toUpperCase() ?? "U"}
+                </div>
+                <div className="hidden text-left xl:block">
+                  <p className="text-sm font-semibold text-ink leading-none">{user.name}</p>
+                  <p className="text-[11px] text-muted">{user.email || "WhatsApp customer"}</p>
+                </div>
+              </NavLink>
+            ) : (
+              <NavLink to="/login" className="btn-primary hidden px-3.5 py-1.5 text-xs md:inline-flex">
+                Sign In
+              </NavLink>
+            )}
           </div>
         </div>
       </motion.header>

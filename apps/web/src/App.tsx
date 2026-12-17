@@ -10,6 +10,8 @@ import { FavoritesPage } from "@/pages/customer/FavoritesPage";
 import { CustomerHomePage } from "@/pages/customer/HomePage";
 import { OrdersPage } from "@/pages/customer/OrdersPage";
 import { ProductDetailPage } from "@/pages/customer/ProductDetailPage";
+import { ProductRequestPage } from "@/pages/customer/ProductRequestPage";
+import { RequestedProductsPage } from "@/pages/customer/RequestedProductsPage";
 import { ProfilePage } from "@/pages/customer/ProfilePage";
 import { SupportPage } from "@/pages/customer/SupportPage";
 import { AdminBannersPage } from "@/pages/admin/BannersPage";
@@ -52,38 +54,12 @@ export default function App(): JSX.Element {
         <Route path="/" element={<RoleRedirect />} />
         <Route path="/login" element={<LoginPage />} />
 
-        <Route
-          path="/product/:id"
-          element={
-            <ProtectedRoute allowedRoles={["customer"]}>
-              <ProductDetailPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/category/:type"
-          element={
-            <ProtectedRoute allowedRoles={["customer"]}>
-              <CategoryPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/favorites"
-          element={
-            <ProtectedRoute allowedRoles={["customer"]}>
-              <FavoritesPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/cart"
-          element={
-            <ProtectedRoute allowedRoles={["customer"]}>
-              <CartPage />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/product/:id" element={<ProductDetailPage />} />
+        <Route path="/request-product" element={<ProductRequestPage />} />
+        <Route path="/requested-products" element={<RequestedProductsPage />} />
+        <Route path="/category/:type" element={<CategoryPage />} />
+        <Route path="/favorites" element={<FavoritesPage />} />
+        <Route path="/cart" element={<CartPage />} />
         <Route
           path="/orders"
           element={
@@ -92,38 +68,10 @@ export default function App(): JSX.Element {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/customer/home"
-          element={
-            <ProtectedRoute allowedRoles={["customer"]}>
-              <CustomerHomePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/customer/appointments"
-          element={
-            <ProtectedRoute allowedRoles={["customer"]}>
-              <AppointmentsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/customer/contact"
-          element={
-            <ProtectedRoute allowedRoles={["customer"]}>
-              <ContactPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/customer/support"
-          element={
-            <ProtectedRoute allowedRoles={["customer"]}>
-              <SupportPage />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/customer/home" element={<CustomerHomePage />} />
+        <Route path="/customer/appointments" element={<AppointmentsPage />} />
+        <Route path="/customer/contact" element={<ContactPage />} />
+        <Route path="/customer/support" element={<SupportPage />} />
         <Route
           path="/profile"
           element={
