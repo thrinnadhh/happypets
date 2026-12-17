@@ -9,10 +9,13 @@ import {
 } from "../functions/_lib/media";
 import { CACHE_KEYS, checkRateLimit, getOrSetCache, invalidateCatalogCache } from "../functions/_lib/redis";
 import {
+  fetchPetSpotlightForAdmin,
   fetchPublicBannersPayload,
   fetchPublicCategoriesPayload,
+  fetchPublicPetSpotlightsPayload,
   fetchPublicProductByIdPayload,
   fetchPublicProductsPayload,
+  updatePetSpotlightWithAdminToken,
 } from "../functions/_lib/supabase";
 
 export interface WorkerEnv extends BaseEnv {
@@ -54,6 +57,7 @@ async function purgeEdgeCatalogCache(origin: string, productId?: string): Promis
     "/api/catalog/products",
     "/api/catalog/categories",
     "/api/catalog/banners",
+    "/api/catalog/pet-spotlights",
     ...(productId ? [`/api/catalog/products/${encodeURIComponent(productId)}`] : []),
   ];
   await Promise.all(paths.map((p) => edgeCache.delete(new Request(`${origin}${p}`, { method: "GET" }))));
@@ -238,6 +242,89 @@ export default {
           });
         }
 
+        if (pathname === "/api/catalog/pet-spotlights" && request.method === "GET") {
+          return await serveWithEdgeCache(request, ctx, async () => {
+            const result = await getOrSetCache(env, CACHE_KEYS.petSpotlights, 600, () =>
+              fetchPublicPetSpotlightsPayload(env),
+            );
+            return jsonResponse({ spotlights: result.value }, 200, {
+              "X-Cache": result.cacheStatus,
+              "Cache-Control": "public, max-age=60, s-maxage=600",
+            });
+          });
+        }
+
+        if (pathname.startsWith("/api/admin/pet-spotlights/") && request.method === "PUT") {
+          const admin = await requireAdminUser(request, env);
+          const slotKey = decodeURIComponent(
+            pathname.slice("/api/admin/pet-spotlights/".length),
+          ).trim();
+          if (!slotKey || slotKey.includes("/")) {
+            throw new ApiError(400, "Invalid pet spotlight slot key.");
+          }
+
+          const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+          if (!body) {
+            throw new ApiError(400, "Invalid JSON payload.");
+          }
+
+          const clamp = (val: unknown, min: number, max: number, fallback: number): number => {
+            const n = Number(val);
+            if (!Number.isFinite(n)) return fallback;
+            return Math.min(max, Math.max(min, n));
+          };
+
+          const existing = await fetchPetSpotlightForAdmin(env, admin.accessToken, slotKey);
+          const oldKey = existing?.food_image_key?.trim() || null;
+
+          const nextFoodUrl =
+            typeof body.food_image_url === "string" && body.food_image_url.trim()
+              ? body.food_image_url.trim()
+              : null;
+          const nextFoodKey =
+            nextFoodUrl && typeof body.food_image_key === "string" && body.food_image_key.trim()
+              ? body.food_image_key.trim()
+              : null;
+
+          const patch: Record<string, unknown> = {
+            food_image_url: nextFoodUrl,
+            food_image_key: nextFoodKey,
+            product_id:
+              typeof body.product_id === "string" && body.product_id.trim()
+                ? body.product_id.trim()
+                : null,
+            custom_link_url:
+              typeof body.custom_link_url === "string" && body.custom_link_url.trim()
+                ? body.custom_link_url.trim()
+                : null,
+            badge_label:
+              typeof body.badge_label === "string" && body.badge_label.trim()
+                ? body.badge_label.trim()
+                : null,
+            anchor_x: clamp(body.anchor_x, 0, 100, 50),
+            anchor_y: clamp(body.anchor_y, 0, 100, 50),
+            food_scale: clamp(body.food_scale, 0.6, 1.4, 1.0),
+            food_rotation: clamp(body.food_rotation, -35, 35, 0),
+            is_active: typeof body.is_active === "boolean" ? body.is_active : true,
+          };
+
+          const updated = await updatePetSpotlightWithAdminToken(
+            env,
+            admin.accessToken,
+            slotKey,
+            patch,
+          );
+
+          await invalidateCatalogCache(env, { includePetSpotlights: true });
+          await purgeEdgeCatalogCache(url.origin);
+
+          if (oldKey && oldKey !== nextFoodKey && env.MEDIA_BUCKET) {
+            await env.MEDIA_BUCKET.delete(oldKey).catch(() => undefined);
+          }
+
+          return jsonResponse({ spotlight: updated });
+        }
+
         if (pathname === "/api/catalog/invalidate" && request.method === "POST") {
           await requireAdminUser(request, env);
           const body = (await request.json().catch(() => ({}))) as {
@@ -245,6 +332,7 @@ export default {
             includeProducts?: boolean;
             includeCategories?: boolean;
             includeBanners?: boolean;
+            includePetSpotlights?: boolean;
           };
           const invalidated = await invalidateCatalogCache(env, body);
           await purgeEdgeCatalogCache(url.origin, body.productId);

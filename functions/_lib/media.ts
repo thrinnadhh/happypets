@@ -4,6 +4,7 @@ export const ALLOWED_MEDIA_FOLDERS = new Set([
   "banners",
   "services",
   "pets",
+  "mascots",
 ]);
 
 export const MAX_MEDIA_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB

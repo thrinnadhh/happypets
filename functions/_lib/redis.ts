@@ -5,6 +5,7 @@ export const CACHE_KEYS = {
   products: "thp:v1:catalog:products",
   categories: "thp:v1:catalog:categories",
   banners: "thp:v1:catalog:banners",
+  petSpotlights: "thp:v1:catalog:pet-spotlights",
   product: (id: string) => `thp:v1:product:${id}`,
   rateLimit: (route: string, identifier: string) => `thp:v1:ratelimit:${route}:${identifier}`,
 } as const;
@@ -96,6 +97,7 @@ export async function invalidateCatalogCache(
     includeProducts?: boolean;
     includeCategories?: boolean;
     includeBanners?: boolean;
+    includePetSpotlights?: boolean;
   },
 ): Promise<string[]> {
   const redis = createRedisClient(env);
@@ -106,7 +108,11 @@ export async function invalidateCatalogCache(
   const keysToDelete = new Set<string>();
   const includeAll =
     !options ||
-    (!options.productId && !options.includeProducts && !options.includeCategories && !options.includeBanners);
+    (!options.productId &&
+      !options.includeProducts &&
+      !options.includeCategories &&
+      !options.includeBanners &&
+      !options.includePetSpotlights);
 
   if (includeAll || options.includeProducts || options.productId) {
     keysToDelete.add(CACHE_KEYS.products);
@@ -119,6 +125,9 @@ export async function invalidateCatalogCache(
   }
   if (includeAll || options?.includeBanners) {
     keysToDelete.add(CACHE_KEYS.banners);
+  }
+  if (includeAll || options?.includePetSpotlights) {
+    keysToDelete.add(CACHE_KEYS.petSpotlights);
   }
 
   const keys = Array.from(keysToDelete);

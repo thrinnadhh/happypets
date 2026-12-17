@@ -28,10 +28,16 @@ function encodeCanvasToWebp(canvas: HTMLCanvasElement, quality: number): Promise
  * using Canvas/OffscreenCanvas, falling back gracefully to the original file if
  * WebP encoding is unsupported.
  */
-export async function compressImageToWebp(file: File): Promise<File> {
+export async function compressImageToWebp(
+  file: File,
+  options?: { maxDimensionPx?: number; quality?: number },
+): Promise<File> {
   if (!file.type.startsWith("image/") || file.type === "image/avif") {
     return file;
   }
+
+  const maxDim = options?.maxDimensionPx ?? MAX_DIMENSION_PX;
+  const quality = options?.quality ?? WEBP_QUALITY;
 
   try {
     let sourceWidth = 0;
@@ -57,7 +63,8 @@ export async function compressImageToWebp(file: File): Promise<File> {
       return file;
     }
 
-    const scale = sourceWidth > MAX_DIMENSION_PX ? MAX_DIMENSION_PX / sourceWidth : 1;
+    const largestDim = Math.max(sourceWidth, sourceHeight);
+    const scale = largestDim > maxDim ? maxDim / largestDim : 1;
     const targetWidth = Math.max(1, Math.round(sourceWidth * scale));
     const targetHeight = Math.max(1, Math.round(sourceHeight * scale));
 
@@ -67,9 +74,10 @@ export async function compressImageToWebp(file: File): Promise<File> {
       const offscreen = new OffscreenCanvas(targetWidth, targetHeight);
       const ctx = offscreen.getContext("2d");
       if (ctx) {
+        ctx.clearRect(0, 0, targetWidth, targetHeight);
         ctx.drawImage(drawSource, 0, 0, targetWidth, targetHeight);
         if (typeof offscreen.convertToBlob === "function") {
-          webpBlob = await offscreen.convertToBlob({ type: "image/webp", quality: WEBP_QUALITY });
+          webpBlob = await offscreen.convertToBlob({ type: "image/webp", quality });
         }
       }
     }
@@ -80,8 +88,9 @@ export async function compressImageToWebp(file: File): Promise<File> {
       canvas.height = targetHeight;
       const ctx = canvas.getContext("2d");
       if (ctx) {
+        ctx.clearRect(0, 0, targetWidth, targetHeight);
         ctx.drawImage(drawSource, 0, 0, targetWidth, targetHeight);
-        webpBlob = await encodeCanvasToWebp(canvas, WEBP_QUALITY);
+        webpBlob = await encodeCanvasToWebp(canvas, quality);
       }
     }
 

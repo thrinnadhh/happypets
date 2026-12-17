@@ -1,8 +1,40 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { fetchPublicPetSpotlights, PetSpotlight } from "@/lib/petSpotlights";
 import { PET_MANIFEST, PetManifestEntry, TreatParticleKind } from "./petManifest";
 import { PetSprite } from "./PetSprite";
 import { ActiveParticle, MAX_ACTIVE_PARTICLES, TreatParticles } from "./TreatParticles";
+
+let cachedSpotlightsPromise: Promise<Record<string, PetSpotlight>> | null = null;
+
+function loadSpotlightsMap(): Promise<Record<string, PetSpotlight>> {
+  if (!cachedSpotlightsPromise) {
+    cachedSpotlightsPromise = fetchPublicPetSpotlights()
+      .then((list) => {
+        const map: Record<string, PetSpotlight> = {};
+        for (const item of list) {
+          map[item.slot_key] = item;
+        }
+        return map;
+      })
+      .catch(() => ({}));
+  }
+  return cachedSpotlightsPromise;
+}
+
+function usePetSpotlights(): Record<string, PetSpotlight> {
+  const [spotlights, setSpotlights] = useState<Record<string, PetSpotlight>>({});
+  useEffect(() => {
+    let active = true;
+    void loadSpotlightsMap().then((map) => {
+      if (active) setSpotlights(map);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return spotlights;
+}
 
 const PETS_PAUSED_STORAGE_KEY = "happypets_pets_paused";
 
@@ -67,6 +99,7 @@ export function HeroPetOverlay({
   const [celebrateSignal, setCelebrateSignal] = useState(0);
   const [tossedBurstId, setTossedBurstId] = useState(0);
   const [particles, setParticles] = useState<ActiveParticle[]>([]);
+  const spotlights = usePetSpotlights();
 
   const effectivelyPaused = userPaused || tabHidden || offScreen;
 
@@ -219,6 +252,7 @@ export function HeroPetOverlay({
             celebrateSignal={celebrateSignal}
             arrivalDelayMs={ARRIVAL_DELAYS[pet.zone] ?? 440}
             parallax={parallax}
+            spotlight={pet.spotlightSlotKey ? spotlights[pet.spotlightSlotKey] : undefined}
             onPetInteract={(clickedPet: PetManifestEntry) => {
               const coords = ZONE_COORDS[clickedPet.zone] ?? { x: 50, y: 50 };
               spawnBurst(coords.x, coords.y, clickedPet.favoriteTreat, clickedPet.secondaryParticle);
@@ -260,6 +294,7 @@ export function HomepagePetStage({
   const [reducedMotion, setReducedMotion] = useState(readReducedMotion);
   const [celebrateSignal, setCelebrateSignal] = useState(0);
   const [particles, setParticles] = useState<ActiveParticle[]>([]);
+  const spotlights = usePetSpotlights();
 
   useEffect(() => {
     const syncPause = (): void => setUserPaused(readInitialPaused());
@@ -312,6 +347,7 @@ export function HomepagePetStage({
             reducedMotion={reducedMotion}
             celebrateSignal={celebrateSignal}
             parallax={{ x: 0, y: 0 }}
+            spotlight={pet.spotlightSlotKey ? spotlights[pet.spotlightSlotKey] : undefined}
             onPetInteract={(clickedPet) => {
               if (reducedMotion || userPaused) return;
               const isLeft = clickedPet.zone.includes("left");

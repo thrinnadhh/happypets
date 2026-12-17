@@ -1,6 +1,6 @@
 import { compressImageToWebp } from "./imageCompression";
 
-export type MediaFolder = "products" | "categories" | "banners" | "services" | "pets";
+export type MediaFolder = "products" | "categories" | "banners" | "services" | "pets" | "mascots";
 
 export interface MediaUploadResponse {
   url: string;
@@ -14,9 +14,10 @@ export async function uploadMediaToR2(
   folder: MediaFolder,
   accessToken: string,
   onProgress?: (value: number) => void,
+  compression?: { maxDimensionPx?: number; quality?: number },
 ): Promise<MediaUploadResponse> {
   onProgress?.(10);
-  const preparedFile = await compressImageToWebp(file);
+  const preparedFile = await compressImageToWebp(file, compression);
   onProgress?.(35);
 
   const formData = new FormData();
@@ -76,6 +77,7 @@ export async function invalidateCatalogCacheApi(
     includeProducts?: boolean;
     includeCategories?: boolean;
     includeBanners?: boolean;
+    includePetSpotlights?: boolean;
   },
 ): Promise<void> {
   await fetch("/api/catalog/invalidate", {

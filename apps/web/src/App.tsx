@@ -49,6 +49,9 @@ const LoginPage = lazy(() =>
 const AdminBannersPage = lazy(() =>
   import("@/pages/admin/BannersPage").then((m) => ({ default: m.AdminBannersPage })),
 );
+const AdminPetSpotlightsPage = lazy(() =>
+  import("@/pages/admin/PetSpotlightsPage").then((m) => ({ default: m.AdminPetSpotlightsPage })),
+);
 const AdminCouponsPage = lazy(() =>
   import("@/pages/admin/CouponsPage").then((m) => ({ default: m.AdminCouponsPage })),
 );
@@ -163,6 +166,14 @@ export default function App(): JSX.Element {
           element={
             <ProtectedRoute allowedRoles={["admin"]} requireApproved>
               <AdminBannersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/pet-spotlights"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]} requireApproved>
+              <AdminPetSpotlightsPage />
             </ProtectedRoute>
           }
         />

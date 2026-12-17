@@ -3,6 +3,7 @@ export type TreatParticleKind = "bone" | "fish" | "carrot" | "seed" | "paw" | "n
 
 export interface PetManifestEntry {
   id: string;
+  spotlightSlotKey?: string;
   name: string;
   kind: PetKind;
   r2Path: string;
@@ -139,6 +140,7 @@ const FALLBACK_ART = {
 export const PET_MANIFEST: PetManifestEntry[] = [
   {
     id: "golden-retriever",
+    spotlightSlotKey: "hero_dog",
     name: "Golden Retriever",
     kind: "dog",
     r2Path: "mascots/dog-golden.webp",
@@ -156,6 +158,7 @@ export const PET_MANIFEST: PetManifestEntry[] = [
   },
   {
     id: "orange-tabby",
+    spotlightSlotKey: "hero_cat",
     name: "Orange Tabby",
     kind: "cat",
     r2Path: "mascots/cat-tabby.webp",
@@ -173,6 +176,7 @@ export const PET_MANIFEST: PetManifestEntry[] = [
   },
   {
     id: "parakeet",
+    spotlightSlotKey: "hero_bird",
     name: "Parakeet",
     kind: "bird",
     r2Path: "mascots/bird-parakeet.webp",
@@ -206,6 +210,7 @@ export const PET_MANIFEST: PetManifestEntry[] = [
   },
   {
     id: "fluffy-bunny",
+    spotlightSlotKey: "section_rabbit",
     name: "Fluffy Bunny",
     kind: "rabbit",
     r2Path: "mascots/rabbit-bunny.webp",
@@ -222,6 +227,7 @@ export const PET_MANIFEST: PetManifestEntry[] = [
   },
   {
     id: "corgi",
+    spotlightSlotKey: "hero_corgi",
     name: "Happy Corgi",
     kind: "dog",
     r2Path: "mascots/dog-corgi.webp",
@@ -239,6 +245,7 @@ export const PET_MANIFEST: PetManifestEntry[] = [
   },
   {
     id: "bonus-hamster",
+    spotlightSlotKey: "section_hamster",
     name: "Cheeky Hamster",
     kind: "hamster",
     r2Path: "mascots/small-hamster.webp",

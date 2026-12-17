@@ -1,5 +1,8 @@
 import { CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import { calculateDiscountedPrice, formatInr } from "@/lib/commerce";
+import { PetSpotlight } from "@/lib/petSpotlights";
 import { PetManifestEntry } from "./petManifest";
 
 export type PetMood = "idle" | "catching" | "chewing" | "smiling";
@@ -11,6 +14,7 @@ interface PetSpriteProps {
   celebrateSignal: number;
   arrivalDelayMs?: number;
   parallax: { x: number; y: number };
+  spotlight?: PetSpotlight;
   className?: string;
   onPetInteract: (pet: PetManifestEntry) => void;
   onTreatPhase?: (pet: PetManifestEntry, phase: "bite" | "smile") => void;
@@ -29,13 +33,16 @@ export function PetSprite({
   celebrateSignal,
   arrivalDelayMs = 420,
   parallax,
+  spotlight,
   className = "",
   onPetInteract,
   onTreatPhase,
 }: PetSpriteProps): JSX.Element {
-  const [src, setSrc] = useState(pet.r2Url);
+  const navigate = useNavigate();
+  const [src, setSrc] = useState(spotlight?.mascot_image_url || pet.r2Url);
   const [chewSrc, setChewSrc] = useState(pet.chewUrl ?? "");
   const [chewReady, setChewReady] = useState(false);
+  const [foodImgFailed, setFoodImgFailed] = useState(false);
   const [mood, setMood] = useState<PetMood>("idle");
   const [mouthClosed, setMouthClosed] = useState(false);
   const timersRef = useRef<number[]>([]);
@@ -46,10 +53,14 @@ export function PetSprite({
   }, []);
 
   useEffect(() => {
-    setSrc(pet.r2Url);
+    setSrc(spotlight?.mascot_image_url || pet.r2Url);
     setChewSrc(pet.chewUrl ?? "");
     setChewReady(false);
-  }, [pet.chewUrl, pet.r2Url]);
+  }, [pet.chewUrl, pet.r2Url, spotlight?.mascot_image_url]);
+
+  useEffect(() => {
+    setFoodImgFailed(false);
+  }, [spotlight?.food_image_url]);
 
   useEffect(() => {
     if (!chewSrc) return;
@@ -279,6 +290,98 @@ export function PetSprite({
               style={{ opacity: mouthClosed ? 1 : 0 }}
               className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_10px_16px_rgba(15,25,35,0.18)] transition-opacity duration-75"
             />
+          ) : null}
+
+          {/* Mouth-anchored admin-managed brand food pack */}
+          {spotlight?.food_image_url && !foodImgFailed ? (
+            <div
+              style={{
+                left: `${spotlight.anchor_x}%`,
+                top: `${spotlight.anchor_y}%`,
+                transform: `translate(-50%, -50%) rotate(${spotlight.food_rotation}deg) scale(${spotlight.food_scale})`,
+                transformOrigin: pet.kind === "bird" ? "top center" : "center center",
+              }}
+              className={`group/food pointer-events-auto absolute z-20 ${
+                pet.id === "golden-retriever"
+                  ? "w-[29%] max-w-[96px]"
+                  : pet.kind === "bird"
+                    ? "w-[34%] max-w-[74px]"
+                    : "w-[28%] max-w-[74px]"
+              }`}
+            >
+              <motion.div
+                role="link"
+                tabIndex={0}
+                title={
+                  spotlight.badge_label ||
+                  spotlight.product?.name ||
+                  `Shop ${pet.name} favorites`
+                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  const target = spotlight.product_id
+                    ? `/product/${spotlight.product_id}`
+                    : spotlight.custom_link_url?.trim() || `/category/${pet.kind}`;
+                  if (target.startsWith("http")) {
+                    window.open(target, "_blank", "noopener,noreferrer");
+                  } else {
+                    navigate(target);
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const target = spotlight.product_id
+                      ? `/product/${spotlight.product_id}`
+                      : spotlight.custom_link_url?.trim() || `/category/${pet.kind}`;
+                    if (target.startsWith("http")) {
+                      window.open(target, "_blank", "noopener,noreferrer");
+                    } else {
+                      navigate(target);
+                    }
+                  }
+                }}
+                animate={
+                  reducedMotion || paused
+                    ? { rotate: 0, scale: 1 }
+                    : mood === "chewing"
+                      ? { scale: [1, 0.9, 1.05, 0.92, 1], rotate: [0, -3, 3, -2, 0] }
+                      : pet.kind === "bird"
+                        ? { rotate: [-4, 4, -4] }
+                        : { y: [0, -2, 0] }
+                }
+                transition={
+                  mood === "chewing"
+                    ? { duration: 0.9 }
+                    : { duration: pet.kind === "bird" ? 2.6 : 3.2, repeat: Infinity, ease: "easeInOut" }
+                }
+                style={{ transformOrigin: pet.kind === "bird" ? "top center" : "center center" }}
+                className="relative cursor-pointer transition-transform hover:scale-110"
+              >
+                <img
+                  src={spotlight.food_image_url}
+                  alt={spotlight.badge_label || spotlight.product?.name || `${pet.name} food`}
+                  draggable={false}
+                  decoding="async"
+                  onError={() => setFoodImgFailed(true)}
+                  className="h-auto w-full object-contain drop-shadow-[0_8px_14px_rgba(15,25,35,0.24)]"
+                />
+                {(spotlight.badge_label || spotlight.product?.name) ? (
+                  <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-amber-200 bg-white/95 px-2 py-0.5 text-[10px] font-bold text-[#4c2f1d] opacity-0 shadow-sm transition-opacity duration-200 group-hover/food:opacity-100">
+                    {spotlight.badge_label || spotlight.product?.name}
+                    {spotlight.product?.price_inr
+                      ? ` · ${formatInr(
+                          calculateDiscountedPrice(
+                            Number(spotlight.product.price_inr),
+                            Number(spotlight.product.discount ?? 0),
+                          ),
+                        )}`
+                      : ""}
+                  </span>
+                ) : null}
+              </motion.div>
+            </div>
           ) : null}
         </div>
 
