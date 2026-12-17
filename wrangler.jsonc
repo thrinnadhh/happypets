@@ -3,6 +3,12 @@
   "name": "thehappypets",
   "compatibility_date": "2026-03-29",
   "pages_build_output_dir": "apps/web/dist",
+  "vars": {
+    "VITE_SUPABASE_URL": "https://tzjtgnuexzkmtwlqqvft.supabase.co",
+    "VITE_SUPABASE_ANON_KEY": "sb_publishable_TZxpznXvimwLiqMvpKQ2EA_W5hYGuPD",
+    "SUPABASE_URL": "https://tzjtgnuexzkmtwlqqvft.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_TZxpznXvimwLiqMvpKQ2EA_W5hYGuPD"
+  },
   "r2_buckets": [
     {
       "binding": "MEDIA_BUCKET",
