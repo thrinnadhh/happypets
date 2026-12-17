@@ -6,6 +6,8 @@ import { useAuth } from "@/contexts/AuthContext";
 
 const quickLinks = [
   { to: "/customer/home", label: "🏠 Home" },
+  { to: "/grooming", label: "✂️ Grooming" },
+  { to: "/history", label: "🕒 History" },
   { to: "/orders", label: "📦 Orders" },
   { to: "/favorites", label: "❤️ Favorites" },
   { to: "/profile", label: "👤 Profile" },

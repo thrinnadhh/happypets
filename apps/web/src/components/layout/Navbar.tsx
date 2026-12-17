@@ -10,6 +10,7 @@ import { CustomerSidebar } from "@/components/layout/CustomerSidebar";
 const links = [
   { to: "/customer/home", label: "Home" },
   { to: "/grooming", label: "Grooming" },
+  { to: "/history", label: "History" },
   { to: "/cart", label: "Cart" },
   { to: "/orders", label: "Orders" },
   { to: "/favorites", label: "Favorites" },

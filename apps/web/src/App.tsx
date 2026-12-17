@@ -7,6 +7,7 @@ import { ContactPage } from "@/pages/customer/ContactPage";
 import { CategoryPage } from "@/pages/customer/CategoryPage";
 import { CartPage } from "@/pages/customer/CartPage";
 import { FavoritesPage } from "@/pages/customer/FavoritesPage";
+import { HistoryPage } from "@/pages/customer/HistoryPage";
 import { CustomerHomePage } from "@/pages/customer/HomePage";
 import { OrdersPage } from "@/pages/customer/OrdersPage";
 import { ProductDetailPage } from "@/pages/customer/ProductDetailPage";
@@ -69,6 +70,8 @@ export default function App(): JSX.Element {
           }
         />
         <Route path="/customer/home" element={<CustomerHomePage />} />
+        <Route path="/customer/history" element={<HistoryPage />} />
+        <Route path="/history" element={<HistoryPage />} />
         <Route path="/customer/appointments" element={<AppointmentsPage />} />
         <Route path="/customer/grooming" element={<AppointmentsPage />} />
         <Route path="/grooming" element={<AppointmentsPage />} />
