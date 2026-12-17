@@ -1,6 +1,6 @@
 export type Role = "customer" | "admin" | "superadmin";
 
-export type ProductCategory = "Dog" | "Cat" | "Fish" | "Hamster" | "Rabbit" | "Birds";
+export type ProductCategory = "Dog" | "Cat" | "Fish" | "Hamster" | "Rabbit" | "Birds" | "Treats";
 export type ProductTypeOption =
   | "Dry Food"
   | "Wet Food (Gravies)"

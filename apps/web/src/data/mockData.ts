@@ -7,6 +7,7 @@ export const categoryBrands = {
   Hamster: ["Tiny Feast", "Hammy Harvest", "Nibble Nest"],
   Rabbit: ["Bunny Bloom", "Hay Haven", "Hop Feast"],
   Birds: ["FeatherGold", "Aviary Select", "Sky Seeds"],
+  Treats: ["JerHigh", "Drools", "Pedigree", "Temptations", "Ciao", "HappyPets"],
 } as const;
 
 export const defaultProducts: Product[] = [

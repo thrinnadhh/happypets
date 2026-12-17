@@ -17,12 +17,13 @@ import { fetchBannersFromSupabase } from "@/lib/supabase";
 import { Banner, Product, ProductCategory } from "@/types";
 
 const categoryEmojis: Record<string, string> = {
-  Dog: "🐕", Cat: "🐱", Fish: "🐠", Hamster: "🐹", Rabbit: "🐰", Birds: "🦜",
+  Dog: "🐕", Cat: "🐱", Treats: "🦴", Fish: "🐠", Hamster: "🐹", Rabbit: "🐰", Birds: "🦜",
 };
 
 const categoryColors: Record<string, string> = {
   Dog:     "from-amber-100 to-amber-50 border-amber-200",
   Cat:     "from-purple-100 to-purple-50 border-purple-200",
+  Treats:  "from-rose-100 to-rose-50 border-rose-200",
   Fish:    "from-cyan-100 to-cyan-50 border-cyan-200",
   Hamster: "from-orange-100 to-orange-50 border-orange-200",
   Rabbit:  "from-pink-100 to-pink-50 border-pink-200",
@@ -221,7 +222,7 @@ export function CustomerHomePage(): JSX.Element {
 
   const sectionedProducts = useMemo(() => {
     const grouped: Record<string, Product[]> = {
-      Dog: [], Cat: [], Fish: [], Hamster: [], Rabbit: [], Birds: [],
+      Dog: [], Cat: [], Treats: [], Fish: [], Hamster: [], Rabbit: [], Birds: [],
     };
     products.forEach((p) => {
       if (p.displaySection !== "Home") grouped[p.displaySection]?.push(p);

@@ -23,6 +23,16 @@ export function AdminProductsPage(): JSX.Element {
   const [open, setOpen] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [quickEditId, setQuickEditId] = useState<string | null>(null);
+  const [quickDraft, setQuickDraft] = useState<{
+    name: string;
+    brand: string;
+    price: number;
+    discount: number;
+    quantity: number;
+    weight: string;
+  } | null>(null);
+  const [savingQuick, setSavingQuick] = useState(false);
   const [availableShops, setAvailableShops] = useState<ShopLocation[]>([]);
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") ?? "");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
@@ -76,8 +86,70 @@ export function AdminProductsPage(): JSX.Element {
       Hamster: [],
       Rabbit: [],
       Birds: [],
+      Treats: [],
     });
   }, [products]);
+
+  const startQuickEdit = (product: Product): void => {
+    setQuickEditId(product.id);
+    setQuickDraft({
+      name: product.name,
+      brand: product.brand,
+      price: product.price,
+      discount: product.discount ?? 0,
+      quantity: product.quantity,
+      weight: product.weight,
+    });
+  };
+
+  const saveQuickEdit = async (product: Product): Promise<void> => {
+    if (!quickDraft) return;
+    setSavingQuick(true);
+    try {
+      const nextInventories = product.shopInventories?.length
+        ? product.shopInventories.map((inv, idx) =>
+            idx === 0 ? { ...inv, stockQuantity: Math.max(0, quickDraft.quantity) } : inv,
+          )
+        : availableShops[0]
+          ? [
+              {
+                shopId: availableShops[0].id,
+                shopName: availableShops[0].name,
+                stockQuantity: Math.max(0, quickDraft.quantity),
+                isActive: true,
+              },
+            ]
+          : [];
+
+      await updateProduct(product.id, {
+        name: quickDraft.name.trim() || product.name,
+        brand: quickDraft.brand.trim() || product.brand,
+        category: product.category,
+        productType: product.productType,
+        lifeStage: product.lifeStage,
+        displaySection: product.displaySection,
+        position: product.position,
+        tags: product.tags,
+        image: product.image,
+        gallery: product.gallery,
+        description: product.description,
+        price: Math.max(1, quickDraft.price),
+        discount: Math.min(90, Math.max(0, quickDraft.discount)),
+        quantity: Math.max(0, quickDraft.quantity),
+        weight: quickDraft.weight.trim() || product.weight,
+        packetCount: product.packetCount,
+        isSample: product.isSample,
+        manufactureDate: product.manufactureDate,
+        expiryDate: product.expiryDate,
+        rating: product.rating,
+        shopInventories: nextInventories,
+      });
+      setQuickEditId(null);
+      setQuickDraft(null);
+    } finally {
+      setSavingQuick(false);
+    }
+  };
 
   useEffect(() => {
     if (!user?.approved) {
@@ -182,12 +254,28 @@ export function AdminProductsPage(): JSX.Element {
                     {
                       key: "name",
                       title: "Product",
-                      render: (product) => (
-                        <div>
-                          <p className="font-semibold text-ink">{product.name}</p>
-                          <p className="text-xs text-slate-500">{product.brand}</p>
-                        </div>
-                      ),
+                      render: (product) =>
+                        quickEditId === product.id && quickDraft ? (
+                          <div className="space-y-1.5 min-w-[180px]">
+                            <input
+                              value={quickDraft.name}
+                              onChange={(e) => setQuickDraft({ ...quickDraft, name: e.target.value })}
+                              className="input py-1 text-xs"
+                              placeholder="Product name"
+                            />
+                            <input
+                              value={quickDraft.brand}
+                              onChange={(e) => setQuickDraft({ ...quickDraft, brand: e.target.value })}
+                              className="input py-1 text-xs"
+                              placeholder="Brand"
+                            />
+                          </div>
+                        ) : (
+                          <div>
+                            <p className="font-semibold text-ink">{product.name}</p>
+                            <p className="text-xs text-slate-500">{product.brand}</p>
+                          </div>
+                        ),
                     },
                     {
                       key: "category",
@@ -234,17 +322,66 @@ export function AdminProductsPage(): JSX.Element {
                     {
                       key: "quantity",
                       title: "Quantity",
-                      render: (product) => product.quantity,
+                      render: (product) =>
+                        quickEditId === product.id && quickDraft ? (
+                          <input
+                            type="number"
+                            min={0}
+                            value={quickDraft.quantity}
+                            onChange={(e) =>
+                              setQuickDraft({ ...quickDraft, quantity: Math.max(0, Number(e.target.value)) })
+                            }
+                            className="input w-20 py-1 text-xs"
+                          />
+                        ) : (
+                          product.quantity
+                        ),
                     },
                     {
                       key: "price",
-                      title: "Price",
-                      render: (product) => formatInr(product.price),
+                      title: "Price / Discount",
+                      render: (product) =>
+                        quickEditId === product.id && quickDraft ? (
+                          <div className="flex gap-1.5">
+                            <input
+                              type="number"
+                              min={1}
+                              value={quickDraft.price}
+                              onChange={(e) =>
+                                setQuickDraft({ ...quickDraft, price: Math.max(1, Number(e.target.value)) })
+                              }
+                              className="input w-20 py-1 text-xs"
+                              title="Price (INR)"
+                            />
+                            <input
+                              type="number"
+                              min={0}
+                              max={90}
+                              value={quickDraft.discount}
+                              onChange={(e) =>
+                                setQuickDraft({ ...quickDraft, discount: Math.max(0, Number(e.target.value)) })
+                              }
+                              className="input w-16 py-1 text-xs"
+                              title="Discount %"
+                            />
+                          </div>
+                        ) : (
+                          `${formatInr(product.price)}${product.discount ? ` (-${product.discount}%)` : ""}`
+                        ),
                     },
                     {
                       key: "weight",
                       title: "Pack",
-                      render: (product) => `${product.weight} • ${product.packetCount}`,
+                      render: (product) =>
+                        quickEditId === product.id && quickDraft ? (
+                          <input
+                            value={quickDraft.weight}
+                            onChange={(e) => setQuickDraft({ ...quickDraft, weight: e.target.value })}
+                            className="input w-24 py-1 text-xs"
+                          />
+                        ) : (
+                          `${product.weight} • ${product.packetCount}`
+                        ),
                     },
                     {
                       key: "sample",
@@ -254,27 +391,56 @@ export function AdminProductsPage(): JSX.Element {
                     {
                       key: "actions",
                       title: "Actions",
-                      render: (product) => (
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => {
-                              setEditingProduct(product);
-                              setOpen(true);
-                            }}
-                            className="rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => {
-                              void deleteProduct(product.id);
-                            }}
-                            className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      ),
+                      render: (product) =>
+                        quickEditId === product.id ? (
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={savingQuick}
+                              onClick={() => void saveQuickEdit(product)}
+                              className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                            >
+                              {savingQuick ? "Saving…" : "Save"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuickEditId(null);
+                                setQuickDraft(null);
+                              }}
+                              className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-muted"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => startQuickEdit(product)}
+                              className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800"
+                            >
+                              Quick Edit
+                            </button>
+                            <button
+                              onClick={() => {
+                                setEditingProduct(product);
+                                setOpen(true);
+                              }}
+                              className="rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700"
+                            >
+                              Full Edit
+                            </button>
+                            <button
+                              onClick={() => {
+                                void deleteProduct(product.id);
+                              }}
+                              className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        ),
                     },
                   ]}
                 />

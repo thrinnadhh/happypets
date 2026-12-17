@@ -12,8 +12,8 @@ type ParsedCsvRow = {
 
 const SAMPLE_CSV = [
   "name,brand,category,product_type,life_stage,price,discount,quantity,weight,packet_count,description,image,display_section,position,tags",
-  '"Royal Canin Maxi Adult 4kg",Royal Canin,Dog,Dry Food,Adult,2950,10,20,4 kg,1,"Complete dry food for adult large-breed dogs",https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=600&q=80,Dog,1,"trending|bestseller"',
-  '"Whiskas Tuna Wet Food 12pk",Whiskas,Cat,Wet Food,Adult,540,5,30,12 x 85 g,12,"Delicious tuna gravy pouches for adult cats",https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=600&q=80,Cat,2,"trending"',
+  '"Royal Canin Maxi Adult 4kg",Royal Canin,Dog,Dry Food,Adult,2950,10,20,4 kg,1,"Complete dry food for adult large-breed dogs",https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=600&q=80,Dog,1,"trending|popular"',
+  '"JerHigh Chicken Jerky Treats",JerHigh,Treats,Jerkys,Adult,195,10,40,70 g,1,"Soft chicken jerky training treats for dogs",https://images.unsplash.com/photo-1583337130417-3346a1be7dee?auto=format&fit=crop&w=600&q=80,Treats,2,"trending|recommended"',
 ].join("\n");
 
 function parseCsvMatrix(text: string): string[][] {
@@ -74,7 +74,7 @@ function normalizeCategory(raw: string): ProductCategory {
 }
 
 function normalizeTags(raw: string): ProductTag[] {
-  const allowed: ProductTag[] = ["trending", "bestseller", "new", "recommended", "treats"];
+  const allowed: ProductTag[] = ["recommended", "trending", "popular"];
   return raw
     .split(/[|;,]/)
     .map((v) => v.trim().toLowerCase())

@@ -3,6 +3,7 @@ import { DisplaySection, Product, ProductCategory, ProductTag, ProductTypeOption
 export const productCategories: ProductCategory[] = [
   "Dog",
   "Cat",
+  "Treats",
   "Rabbit",
   "Fish",
   "Hamster",
@@ -12,6 +13,7 @@ export const productCategories: ProductCategory[] = [
 export const categoryLabels: Record<ProductCategory, string> = {
   Dog: "Dog",
   Cat: "Cat",
+  Treats: "Treats",
   Rabbit: "Ropes, Belts and Combos",
   Fish: "Fish",
   Hamster: "Hamster",
@@ -29,6 +31,7 @@ export const displaySectionLabels: Record<DisplaySection, string> = {
   Home: "Home",
   Dog: "Dog Products",
   Cat: "Cat Products",
+  Treats: "Treats",
   Fish: "Fish Products",
   Hamster: "Hamster Products",
   Rabbit: "Ropes, Belts and Combos",
@@ -61,6 +64,7 @@ export const productTagStyles: Record<ProductTag, string> = {
 export const categorySlugs: Record<ProductCategory, string> = {
   Dog: "dog",
   Cat: "cat",
+  Treats: "treats",
   Fish: "fish",
   Hamster: "hamster",
   Rabbit: "rabbit",
@@ -70,6 +74,7 @@ export const categorySlugs: Record<ProductCategory, string> = {
 export const categoryCopy: Record<ProductCategory, string> = {
   Dog: "High-protein meals, joint support, and everyday essentials for energetic companions.",
   Cat: "Indoor nutrition, coat care, and premium formulas for selective feline routines.",
+  Treats: "Tasty biscuits, jerkies, calcium bones, and training rewards for happy pets.",
   Fish: "Balanced feed, clean-water support, and aquarium staples that keep tanks healthy.",
   Hamster: "Compact nutrition, bedding-friendly treats, and soft care for curious little pets.",
   Rabbit: "Play-ready ropes, sturdy belts, and curated combo picks for everyday use.",
