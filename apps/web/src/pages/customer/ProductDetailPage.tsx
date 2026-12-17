@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageTransition } from "@/components/common/PageTransition";
@@ -11,23 +11,144 @@ import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCatalog } from "@/contexts/CatalogContext";
 import { trackEvent } from "@/lib/analytics.js";
+import { Product } from "@/types";
 
 const isDevelopment = import.meta.env.DEV;
 import { getCategoryLabel, getCategoryPath, productTagLabels, productTagStyles, sortTags } from "@/data/catalog";
 import { calculateDiscountedPrice, formatInr, isProductExpired } from "@/lib/commerce";
 
+function normText(value?: string | null): string {
+  return (value ?? "").trim().toLowerCase();
+}
+
+function isTreatProduct(product: Product): boolean {
+  return normText(product.productType).includes("treat");
+}
+
+function isDryFoodProduct(product: Product): boolean {
+  const t = normText(product.productType);
+  return t.includes("dry food") || t === "dry";
+}
+
+function isFoodProduct(product: Product): boolean {
+  const t = normText(product.productType);
+  return (
+    isDryFoodProduct(product) ||
+    t.includes("wet food") ||
+    t.includes("pellet") ||
+    t.includes("seed") ||
+    t.includes("hay")
+  );
+}
+
+function buildSlidingRecommendations(current: Product, allProducts: Product[]): {
+  title: string;
+  subtitle: string;
+  items: Product[];
+} {
+  const available = allProducts.filter(
+    (p) => p.id !== current.id && p.quantity > 0 && !isProductExpired(p.expiryDate),
+  );
+  const sameCategory = available.filter((p) => p.category === current.category);
+  const currentBrand = normText(current.brand);
+  const sameBrand = (p: Product): boolean => Boolean(currentBrand) && normText(p.brand) === currentBrand;
+
+  const dedupe = (list: Product[]): Product[] => {
+    const seen = new Set<string>();
+    return list.filter((p) => {
+      if (seen.has(p.id)) return false;
+      seen.add(p.id);
+      return true;
+    });
+  };
+
+  if (isTreatProduct(current)) {
+    const sameBrandTreats = sameCategory.filter((p) => isTreatProduct(p) && sameBrand(p));
+    const otherBrandTreats = sameCategory.filter((p) => isTreatProduct(p) && !sameBrand(p));
+    const firstThreeTreats = [...sameBrandTreats, ...otherBrandTreats].slice(0, 3);
+
+    const sameBrandDryFood = sameCategory.filter((p) => isDryFoodProduct(p) && sameBrand(p));
+    const otherBrandDryFood = sameCategory.filter((p) => isDryFoodProduct(p) && !sameBrand(p));
+
+    const combined = dedupe([
+      ...firstThreeTreats,
+      ...sameBrandDryFood,
+      ...otherBrandDryFood,
+      ...sameCategory,
+    ]);
+
+    return {
+      title: `Related ${getCategoryLabel(current.category)} Treats & Dry Food`,
+      subtitle: "First 3 picks feature matching treats, followed by dry food from the same & other brands.",
+      items: combined.slice(0, 10),
+    };
+  }
+
+  if (isFoodProduct(current)) {
+    const sameBrandTreats = sameCategory.filter((p) => isTreatProduct(p) && sameBrand(p));
+    const otherBrandTreats = sameCategory.filter((p) => isTreatProduct(p) && !sameBrand(p));
+    const sameBrandRest = sameCategory.filter((p) => sameBrand(p));
+
+    const combined = dedupe([
+      ...sameBrandTreats,
+      ...otherBrandTreats,
+      ...sameBrandRest,
+      ...sameCategory,
+    ]);
+
+    return {
+      title: `${getCategoryLabel(current.category)} Treats & Pairings`,
+      subtitle: sameBrandTreats.length
+        ? `Treats from ${current.brand} and complementary picks for your pet.`
+        : `Popular treats and pairings in ${getCategoryLabel(current.category)}.`,
+      items: combined.slice(0, 10),
+    };
+  }
+
+  const sameBrandItems = sameCategory.filter((p) => sameBrand(p));
+  const combined = dedupe([...sameBrandItems, ...sameCategory]);
+  return {
+    title: `More ${getCategoryLabel(current.category)} Picks`,
+    subtitle: "Available in shop right now.",
+    items: combined.slice(0, 10),
+  };
+}
+
 export function ProductDetailPage(): JSX.Element {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { getProductById, getRelatedProducts } = useCatalog();
-  const { addToCart, getItemQuantity } = useCart();
+  const { products, getProductById } = useCatalog();
+  const { addToCart, getItemQuantity, orders } = useCart();
   const { user, token } = useAuth();
   const product = id ? getProductById(id) : undefined;
-  const relatedProducts = id ? getRelatedProducts(id) : [];
   const [activeImage, setActiveImage] = useState(product?.gallery?.[0] ?? product?.image ?? "");
   const [quantity, setQuantity] = useState(1);
   const [cartNotice, setCartNotice] = useState("");
   const [cartError, setCartError] = useState("");
+
+  const previouslyOrderedAvailable = useMemo(() => {
+    if (!orders.length || !products.length) return [];
+    const seenIds = new Set<string>();
+    const results: Product[] = [];
+    for (const order of orders) {
+      for (const item of order.items ?? []) {
+        if (!item.productId || item.productId === id || seenIds.has(item.productId)) continue;
+        const match = products.find(
+          (p) => p.id === item.productId && p.quantity > 0 && !isProductExpired(p.expiryDate),
+        );
+        if (match) {
+          seenIds.add(match.id);
+          results.push(match);
+        }
+      }
+    }
+    return results.slice(0, 10);
+  }, [id, orders, products]);
+
+  const smartRecommendations = useMemo(
+    () => (product ? buildSlidingRecommendations(product, products) : { title: "", subtitle: "", items: [] }),
+    [product, products],
+  );
 
   useEffect(() => {
     setActiveImage(product?.gallery?.[0] ?? product?.image ?? "");
@@ -266,30 +387,62 @@ export function ProductDetailPage(): JSX.Element {
           </div>
         </section>
 
-        {/* Related products */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-brand-600">More Like This</p>
-              <h2 className="mt-1 text-xl font-extrabold text-ink">
-                More {getCategoryLabel(product.category)} picks across other types
-              </h2>
-            </div>
-            <div className="flex gap-2">
-              <Link to={getCategoryPath(product.category)} className="btn-secondary text-xs px-3 py-1.5">
-                View All {getCategoryLabel(product.category)}
+        {/* Customer Purchase History (available in shop) */}
+        {previouslyOrderedAvailable.length ? (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-brand-600">
+                  Buy Again
+                </p>
+                <h2 className="mt-1 text-xl font-extrabold text-ink">
+                  Previously Ordered by You (In Stock)
+                </h2>
+              </div>
+              <Link to="/orders" className="btn-secondary text-xs px-3 py-1.5">
+                View Orders
               </Link>
             </div>
-          </div>
 
-          <div className="flex snap-x gap-4 overflow-x-auto pb-2">
-            {relatedProducts.map((rp) => (
-              <div key={rp.id} className="min-w-[260px] max-w-[260px] snap-start">
-                <ProductCard product={rp} />
+            <div className="flex snap-x gap-4 overflow-x-auto pb-2">
+              {previouslyOrderedAvailable.map((rp) => (
+                <div key={rp.id} className="min-w-[260px] max-w-[260px] snap-start">
+                  <ProductCard product={rp} />
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Smart Sliding-Window Recommendations */}
+        {smartRecommendations.items.length ? (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-brand-600">
+                  Recommended For Your Pet
+                </p>
+                <h2 className="mt-1 text-xl font-extrabold text-ink">
+                  {smartRecommendations.title}
+                </h2>
+                <p className="mt-0.5 text-xs text-muted">{smartRecommendations.subtitle}</p>
               </div>
-            ))}
-          </div>
-        </section>
+              <div className="flex gap-2">
+                <Link to={getCategoryPath(product.category)} className="btn-secondary text-xs px-3 py-1.5">
+                  View All {getCategoryLabel(product.category)}
+                </Link>
+              </div>
+            </div>
+
+            <div className="flex snap-x gap-4 overflow-x-auto pb-2">
+              {smartRecommendations.items.map((rp) => (
+                <div key={rp.id} className="min-w-[260px] max-w-[260px] snap-start">
+                  <ProductCard product={rp} />
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </main>
     </PageTransition>
   );

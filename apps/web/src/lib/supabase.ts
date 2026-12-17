@@ -1800,6 +1800,128 @@ export async function signOutFromSupabase(): Promise<void> {
   }
 }
 
+export type GroomingService = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  petTypes: string[];
+  durationMinutes: number;
+  priceInr: number;
+};
+
+export type GroomingBooking = {
+  id: string;
+  serviceId: string;
+  serviceName: string;
+  petName: string;
+  petType: string;
+  preferredDate: string;
+  preferredSlot: string;
+  whatsappNumber: string;
+  address: string;
+  notes: string;
+  status: string;
+  createdAt: string;
+};
+
+export type CreateGroomingBookingPayload = {
+  serviceId: string;
+  petName: string;
+  petType: "Dog" | "Cat" | "Rabbit" | "Other";
+  preferredDate: string;
+  preferredSlot: string;
+  whatsappNumber: string;
+  address?: string;
+  notes?: string;
+};
+
+export async function fetchGroomingServicesFromSupabase(): Promise<GroomingService[]> {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from("grooming_services")
+    .select("id, name, slug, description, pet_types, duration_minutes, price_inr")
+    .eq("is_active", true)
+    .order("sort_order");
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []).map((row) => ({
+    id: String(row.id),
+    name: String(row.name ?? ""),
+    slug: String(row.slug ?? ""),
+    description: String(row.description ?? ""),
+    petTypes: Array.isArray(row.pet_types) ? row.pet_types.map(String) : ["Dog", "Cat"],
+    durationMinutes: Number(row.duration_minutes ?? 60),
+    priceInr: Number(row.price_inr ?? 0),
+  }));
+}
+
+export async function fetchGroomingBookingsFromSupabase(): Promise<GroomingBooking[]> {
+  const client = requireSupabaseClient();
+  const authUser = await getCurrentAuthUser();
+  if (!authUser) {
+    return [];
+  }
+
+  const { data, error } = await client
+    .from("grooming_bookings")
+    .select("id, service_id, pet_name, pet_type, preferred_date, preferred_slot, whatsapp_number, address, notes, status, created_at, service:grooming_services(name)")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    return [];
+  }
+
+  return (data ?? []).map((row) => {
+    const svc = Array.isArray(row.service) ? row.service[0] : row.service;
+    return {
+      id: String(row.id),
+      serviceId: String(row.service_id ?? ""),
+      serviceName: String((svc as { name?: string } | null)?.name ?? "Pet Grooming"),
+      petName: String(row.pet_name ?? ""),
+      petType: String(row.pet_type ?? "Dog"),
+      preferredDate: String(row.preferred_date ?? ""),
+      preferredSlot: String(row.preferred_slot ?? ""),
+      whatsappNumber: String(row.whatsapp_number ?? ""),
+      address: String(row.address ?? ""),
+      notes: String(row.notes ?? ""),
+      status: String(row.status ?? "pending"),
+      createdAt: String(row.created_at ?? ""),
+    };
+  });
+}
+
+export async function createGroomingBookingInSupabase(
+  payload: CreateGroomingBookingPayload,
+): Promise<void> {
+  const client = requireSupabaseClient();
+  const authUser = await getCurrentAuthUser();
+  const digits = payload.whatsappNumber.replace(/\D/g, "");
+  const cleanPhone = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+  if (!/^\d{10}$/.test(cleanPhone)) {
+    throw new Error("Enter a valid 10-digit WhatsApp number.");
+  }
+
+  const { error } = await client.from("grooming_bookings").insert({
+    user_id: authUser?.id ?? null,
+    service_id: payload.serviceId,
+    pet_name: payload.petName.trim(),
+    pet_type: payload.petType,
+    preferred_date: payload.preferredDate,
+    preferred_slot: payload.preferredSlot,
+    whatsapp_number: cleanPhone,
+    address: payload.address?.trim() || null,
+    notes: payload.notes?.trim() || null,
+  });
+
+  if (error) {
+    throw error;
+  }
+}
+
 export async function fetchProductsFromSupabase(): Promise<Product[]> {
   const client = requireSupabaseClient();
   const profile = await getCurrentProfileRow();

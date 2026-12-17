@@ -70,6 +70,8 @@ export default function App(): JSX.Element {
         />
         <Route path="/customer/home" element={<CustomerHomePage />} />
         <Route path="/customer/appointments" element={<AppointmentsPage />} />
+        <Route path="/customer/grooming" element={<AppointmentsPage />} />
+        <Route path="/grooming" element={<AppointmentsPage />} />
         <Route path="/customer/contact" element={<ContactPage />} />
         <Route path="/customer/support" element={<SupportPage />} />
         <Route
