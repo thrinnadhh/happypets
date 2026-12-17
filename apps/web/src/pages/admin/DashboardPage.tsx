@@ -1,13 +1,52 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
-import { summaryCards } from "@/data/mockData";
 import { useAuth } from "@/contexts/AuthContext";
+import {
+  AdminDashboardMetrics,
+  fetchAdminDashboardMetricsFromSupabase,
+} from "@/lib/supabase";
 import { adminLinks } from "@/pages/admin/navigation";
 
 export function AdminDashboardPage(): JSX.Element {
   const { user } = useAuth();
+  const [metrics, setMetrics] = useState<AdminDashboardMetrics | null>(null);
+
+  useEffect(() => {
+    void fetchAdminDashboardMetricsFromSupabase()
+      .then(setMetrics)
+      .catch(() => setMetrics(null));
+  }, []);
+
+  const cards = [
+    {
+      label: "Active Products",
+      value: metrics ? String(metrics.totalProducts) : "—",
+      detail: metrics ? `${metrics.lowStockProducts} low-stock items (≤ 5)` : "Loading live catalog…",
+      to: "/admin/products",
+    },
+    {
+      label: "Customer Orders",
+      value: metrics ? String(metrics.totalOrders) : "—",
+      detail: metrics ? `${metrics.pendingOrders} awaiting fulfillment` : "Loading orders…",
+      to: "/admin/orders",
+    },
+    {
+      label: "Product Requests",
+      value: metrics ? String(metrics.pendingProductRequests) : "—",
+      detail: "Pending shopper requests",
+      to: "/admin/requests",
+    },
+    {
+      label: "Grooming Bookings",
+      value: metrics ? String(metrics.pendingGroomingBookings) : "—",
+      detail: "Pending slot confirmations",
+      to: "/admin/grooming",
+    },
+  ];
 
   return (
     <PageTransition className="min-h-screen bg-page">
@@ -27,19 +66,20 @@ export function AdminDashboardPage(): JSX.Element {
             <p className="text-xs font-bold uppercase tracking-widest text-brand-600">Dashboard</p>
             <h1 className="mt-2 text-3xl font-extrabold text-ink">Store Operations 🏪</h1>
             <p className="mt-1 max-w-2xl text-sm text-muted">
-              Review the live catalog pulse, manage inventory, and handle orders.
+              Live overview of your catalog, orders, product requests, and grooming bookings.
             </p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {summaryCards.map((item) => (
-                <motion.div
-                  key={item.label}
-                  whileHover={{ y: -4, scale: 1.01 }}
-                  className="rounded-xl border border-brand-100 bg-brand-50/50 p-4 transition"
-                >
-                  <p className="text-xs font-bold uppercase tracking-widest text-muted">{item.label}</p>
-                  <p className="mt-3 text-2xl font-extrabold text-ink">{item.value}</p>
-                  <p className="mt-1 text-xs text-muted">{item.detail}</p>
-                </motion.div>
+              {cards.map((item) => (
+                <Link key={item.label} to={item.to}>
+                  <motion.div
+                    whileHover={{ y: -4, scale: 1.01 }}
+                    className="rounded-xl border border-brand-100 bg-brand-50/50 p-4 transition"
+                  >
+                    <p className="text-xs font-bold uppercase tracking-widest text-muted">{item.label}</p>
+                    <p className="mt-3 text-2xl font-extrabold text-ink">{item.value}</p>
+                    <p className="mt-1 text-xs text-muted">{item.detail}</p>
+                  </motion.div>
+                </Link>
               ))}
             </div>
           </section>
@@ -50,8 +90,8 @@ export function AdminDashboardPage(): JSX.Element {
               <div className="mt-4 space-y-3">
                 {[
                   ["🧹 Catalog hygiene", "Review expiring batches and low-stock items before editing active products."],
-                  ["💰 Pricing review", "Check discount usage so margin-heavy products do not dominate the catalog."],
-                  ["🖼️ Image quality", "Use Supabase upload to keep product imagery consistent across views."],
+                  ["📝 Shopper requests", "Check Customer Product Requests and stock high-demand items."],
+                  ["🖼️ R2 Media CDN", "Uploads compress to WebP and serve globally via media.thehappypets.in."],
                 ].map(([title, copy]) => (
                   <div key={title} className="rounded-xl border border-gray-100 bg-gray-50 p-4">
                     <p className="text-sm font-bold text-ink">{title}</p>
@@ -73,7 +113,7 @@ export function AdminDashboardPage(): JSX.Element {
                 <div className="rounded-xl bg-gray-50 p-4">
                   <p className="text-xs text-muted">Permissions</p>
                   <p className="mt-2 text-xs leading-6 text-muted">
-                    Admin access includes dashboard monitoring and product CRUD. Super admin analytics remain isolated.
+                    Admin access includes Products, Orders, Product Requests, Grooming, Banners, Coupons, and Delivery.
                   </p>
                 </div>
               </div>

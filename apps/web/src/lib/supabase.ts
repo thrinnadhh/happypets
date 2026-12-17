@@ -3669,3 +3669,186 @@ export async function rejectAdminInSupabase(adminId: string): Promise<void> {
 export async function revokeAdminInSupabase(adminId: string): Promise<void> {
   await updateAdminState(adminId, "revoked");
 }
+
+export type AdminDashboardMetrics = {
+  totalProducts: number;
+  lowStockProducts: number;
+  totalOrders: number;
+  pendingOrders: number;
+  pendingProductRequests: number;
+  pendingGroomingBookings: number;
+};
+
+export type AdminOrderSummary = {
+  id: string;
+  orderNumber: string;
+  status: string;
+  paymentStatus: string;
+  totalInr: number;
+  deliveryAddress: string;
+  mobileNumber: string;
+  deliveryTime: string;
+  createdAt: string;
+  itemCount: number;
+};
+
+export type AdminProductRequest = PublicProductRequest & {
+  whatsappNumber: string;
+  deletedAt: string | null;
+  deletionReason: string | null;
+};
+
+export type ProductRequestStatus = "pending" | "reviewed" | "stocked" | "declined";
+export type GroomingBookingStatus = "pending" | "confirmed" | "completed" | "cancelled";
+
+export async function fetchAdminDashboardMetricsFromSupabase(): Promise<AdminDashboardMetrics> {
+  const client = requireSupabaseClient();
+  const [productsRes, ordersRes, requestsRes, groomingRes] = await Promise.all([
+    client.from("products").select("id, stock_quantity, is_active").eq("is_active", true),
+    client.from("orders").select("id, status"),
+    client
+      .from("product_requests")
+      .select("id, status, deleted_at")
+      .is("deleted_at", null)
+      .eq("status", "pending"),
+    client.from("grooming_bookings").select("id, status").eq("status", "pending"),
+  ]);
+
+  const products = productsRes.data ?? [];
+  const orders = ordersRes.data ?? [];
+  const pendingOrders = orders.filter((o) =>
+    ["pending", "confirmed", "packed"].includes(String(o.status ?? "")),
+  ).length;
+
+  return {
+    totalProducts: products.length,
+    lowStockProducts: products.filter((p) => Number(p.stock_quantity ?? 0) <= 5).length,
+    totalOrders: orders.length,
+    pendingOrders,
+    pendingProductRequests: (requestsRes.data ?? []).length,
+    pendingGroomingBookings: (groomingRes.data ?? []).length,
+  };
+}
+
+export async function fetchAdminOrdersFromSupabase(): Promise<AdminOrderSummary[]> {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from("orders")
+    .select("id, order_number, status, payment_status, total_inr, delivery_address, mobile_number, delivery_time, created_at, items:order_items(id)")
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []).map((row) => ({
+    id: String(row.id),
+    orderNumber: String(row.order_number ?? String(row.id).slice(0, 8)),
+    status: String(row.status ?? "pending"),
+    paymentStatus: String(row.payment_status ?? "pending"),
+    totalInr: Number(row.total_inr ?? 0),
+    deliveryAddress: String(row.delivery_address ?? ""),
+    mobileNumber: String(row.mobile_number ?? ""),
+    deliveryTime: String(row.delivery_time ?? ""),
+    createdAt: String(row.created_at ?? ""),
+    itemCount: Array.isArray(row.items) ? row.items.length : 0,
+  }));
+}
+
+export async function updateOrderStatusInSupabase(orderId: string, status: string): Promise<void> {
+  const client = requireSupabaseClient();
+  const { error } = await client.from("orders").update({ status }).eq("id", orderId);
+  if (error) {
+    throw error;
+  }
+}
+
+export async function fetchAdminProductRequestsFromSupabase(): Promise<AdminProductRequest[]> {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from("product_requests")
+    .select(
+      "id, product_name, pet_category, brand, weight_or_size, needed_frequency, details, image_url, whatsapp_number, request_count, status, deletion_reason, deleted_at, created_at",
+    )
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []).map((row) => ({
+    id: String(row.id),
+    productName: String(row.product_name ?? ""),
+    petCategory: String(row.pet_category ?? ""),
+    brand: String(row.brand ?? ""),
+    weightOrSize: String(row.weight_or_size ?? ""),
+    neededFrequency: normalizeRequestFrequency(row.needed_frequency),
+    details: String(row.details ?? ""),
+    imageUrl: String(row.image_url ?? ""),
+    whatsappNumber: String(row.whatsapp_number ?? ""),
+    requestCount: typeof row.request_count === "number" && row.request_count >= 1 ? row.request_count : 1,
+    status: String(row.status ?? "pending"),
+    isMine: false,
+    deletionReason: row.deletion_reason ? String(row.deletion_reason) : null,
+    deletedAt: row.deleted_at ? String(row.deleted_at) : null,
+    createdAt: String(row.created_at ?? ""),
+  }));
+}
+
+export async function updateProductRequestStatusInSupabase(
+  requestId: string,
+  status: ProductRequestStatus,
+): Promise<void> {
+  const client = requireSupabaseClient();
+  const { error } = await client.from("product_requests").update({ status }).eq("id", requestId);
+  if (error) {
+    throw error;
+  }
+}
+
+export async function fetchAdminGroomingBookingsFromSupabase(): Promise<GroomingBooking[]> {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from("grooming_bookings")
+    .select(
+      "id, service_id, pet_name, pet_type, preferred_date, preferred_slot, whatsapp_number, address, notes, status, created_at, service:grooming_services(name)",
+    )
+    .order("preferred_date", { ascending: true })
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []).map((row) => {
+    const svc = Array.isArray(row.service) ? row.service[0] : row.service;
+    return {
+      id: String(row.id),
+      serviceId: String(row.service_id ?? ""),
+      serviceName: String((svc as { name?: string } | null)?.name ?? "Pet Grooming"),
+      petName: String(row.pet_name ?? ""),
+      petType: String(row.pet_type ?? "Dog"),
+      preferredDate: String(row.preferred_date ?? ""),
+      preferredSlot: String(row.preferred_slot ?? ""),
+      whatsappNumber: String(row.whatsapp_number ?? ""),
+      address: String(row.address ?? ""),
+      notes: String(row.notes ?? ""),
+      status: String(row.status ?? "pending"),
+      createdAt: String(row.created_at ?? ""),
+    };
+  });
+}
+
+export async function updateGroomingBookingStatusInSupabase(
+  bookingId: string,
+  status: GroomingBookingStatus,
+): Promise<void> {
+  const client = requireSupabaseClient();
+  const { error } = await client.from("grooming_bookings").update({ status }).eq("id", bookingId);
+  if (error) {
+    throw error;
+  }
+}

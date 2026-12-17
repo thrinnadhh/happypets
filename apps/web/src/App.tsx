@@ -19,6 +19,9 @@ import { AdminBannersPage } from "@/pages/admin/BannersPage";
 import { AdminCouponsPage } from "@/pages/admin/CouponsPage";
 import { AdminDashboardPage } from "@/pages/admin/DashboardPage";
 import { AdminDeliveryPage } from "@/pages/admin/DeliveryPage";
+import { AdminGroomingPage } from "@/pages/admin/GroomingPage";
+import { AdminOrdersPage } from "@/pages/admin/OrdersPage";
+import { AdminProductRequestsPage } from "@/pages/admin/ProductRequestsPage";
 import { AdminProductsPage } from "@/pages/admin/ProductsPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { SuperAdminAdminsPage } from "@/pages/superadmin/AdminsPage";
@@ -123,6 +126,30 @@ export default function App(): JSX.Element {
           element={
             <ProtectedRoute allowedRoles={["admin"]} requireApproved>
               <AdminDeliveryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/orders"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]} requireApproved>
+              <AdminOrdersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/requests"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]} requireApproved>
+              <AdminProductRequestsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/grooming"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]} requireApproved>
+              <AdminGroomingPage />
             </ProtectedRoute>
           }
         />
