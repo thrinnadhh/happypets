@@ -1,17 +1,35 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { FavoriteButton } from "@/components/products/FavoriteButton";
 import { StarIcon } from "@/components/common/Icons";
+import { useCart } from "@/contexts/CartContext";
 import { getCategoryLabel, productTagLabels, productTagStyles, sortTags } from "@/data/catalog";
 import { calculateDiscountedPrice, formatInr, isProductExpired } from "@/lib/commerce";
 import { Product } from "@/types";
 
 export function ProductCard({ product }: { product: Product }): JSX.Element {
+  const { addToCart, getItemQuantity } = useCart();
+  const [adding, setAdding] = useState(false);
   const discountedPrice = calculateDiscountedPrice(product.price, product.discount);
   const rating = product.rating ?? 4.8;
   const tags = sortTags(product.tags ?? []);
   const isRecommended = tags.includes("recommended");
   const expired = isProductExpired(product.expiryDate);
+  const outOfStock = product.quantity <= 0 || expired;
+  const cartQty = getItemQuantity(product.id);
+
+  const handleQuickAdd = async (event: React.MouseEvent<HTMLButtonElement>): Promise<void> => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (outOfStock || adding) return;
+    setAdding(true);
+    try {
+      await addToCart(product.id, 1);
+    } finally {
+      setAdding(false);
+    }
+  };
 
   return (
     <motion.article
@@ -21,7 +39,17 @@ export function ProductCard({ product }: { product: Product }): JSX.Element {
         isRecommended ? "border-[#e9c86e] shadow-[0_22px_54px_rgba(212,175,55,0.18)]" : "border-white/70"
       }`}
     >
-      <FavoriteButton productId={product.id} className="absolute right-3 top-3 z-10 md:right-4 md:top-4" />
+      <FavoriteButton productId={product.id} className="absolute left-3 top-3 z-10 md:left-4 md:top-4" />
+      <button
+        type="button"
+        onClick={(e) => void handleQuickAdd(e)}
+        disabled={outOfStock || adding}
+        aria-label={`Add ${product.name} to cart`}
+        title={outOfStock ? "Unavailable" : "Add to cart"}
+        className="absolute right-3 top-3 z-10 inline-flex h-9 min-w-[2.25rem] items-center justify-center rounded-full border border-white/80 bg-white/95 px-2.5 text-base font-extrabold text-[#17324a] shadow-soft backdrop-blur-sm transition hover:scale-105 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-45 md:right-4 md:top-4"
+      >
+        {adding ? "…" : cartQty > 0 ? `+${cartQty}` : "+"}
+      </button>
       <Link to={`/product/${product.id}`} className="block">
         <div className="relative overflow-hidden bg-[#f8f2e7]">
           <img
@@ -31,17 +59,17 @@ export function ProductCard({ product }: { product: Product }): JSX.Element {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#102232]/18 via-transparent to-transparent opacity-0 transition duration-300 group-hover:opacity-100" />
           {product.discount ? (
-            <span className="absolute left-3 top-3 rounded-full bg-[#D4AF37] px-2.5 py-1 text-[10px] font-semibold text-[#17324a] md:left-4 md:top-4 md:px-3 md:text-xs">
+            <span className="absolute left-3 top-14 rounded-full bg-[#D4AF37] px-2.5 py-1 text-[10px] font-semibold text-[#17324a] md:left-4 md:top-16 md:px-3 md:text-xs">
               {product.discount}% OFF
             </span>
           ) : null}
           {product.isSample ? (
-            <span className="absolute left-3 top-12 rounded-full bg-[#17324a] px-2.5 py-1 text-[10px] font-semibold text-white md:left-4 md:top-16 md:px-3 md:text-xs">
+            <span className="absolute left-3 top-24 rounded-full bg-[#17324a] px-2.5 py-1 text-[10px] font-semibold text-white md:left-4 md:top-28 md:px-3 md:text-xs">
               Sample
             </span>
           ) : null}
           {expired ? (
-            <span className="absolute left-3 top-[5.25rem] rounded-full bg-rose-100 px-2.5 py-1 text-[10px] font-semibold text-rose-700 md:left-4 md:top-28 md:px-3 md:text-xs">
+            <span className="absolute left-3 top-32 rounded-full bg-rose-100 px-2.5 py-1 text-[10px] font-semibold text-rose-700 md:left-4 md:top-36 md:px-3 md:text-xs">
               Expired
             </span>
           ) : null}
