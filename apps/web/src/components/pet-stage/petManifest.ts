@@ -1,5 +1,5 @@
 export type PetKind = "dog" | "cat" | "rabbit" | "bird" | "hamster" | "fish";
-export type TreatParticleKind = "bone" | "fish" | "carrot" | "seed" | "paw" | "note" | "sparkle" | "heart";
+export type TreatParticleKind = "bone" | "fish" | "carrot" | "seed" | "paw" | "note" | "sparkle" | "heart" | "crumb" | "yum";
 
 export interface PetManifestEntry {
   id: string;
@@ -7,6 +7,7 @@ export interface PetManifestEntry {
   kind: PetKind;
   r2Path: string;
   r2Url: string;
+  chewUrl?: string;
   fallbackSrc: string;
   favoriteTreat: TreatParticleKind;
   secondaryParticle: TreatParticleKind;
@@ -142,6 +143,7 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     kind: "dog",
     r2Path: "mascots/dog-golden.webp",
     r2Url: `${R2_BASE}/mascots/dog-golden.webp`,
+    chewUrl: `${R2_BASE}/mascots/dog-golden-chew.webp`,
     fallbackSrc: FALLBACK_ART.golden,
     favoriteTreat: "bone",
     secondaryParticle: "paw",
@@ -158,6 +160,7 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     kind: "cat",
     r2Path: "mascots/cat-tabby.webp",
     r2Url: `${R2_BASE}/mascots/cat-tabby.webp`,
+    chewUrl: `${R2_BASE}/mascots/cat-tabby-chew.webp`,
     fallbackSrc: FALLBACK_ART.tabby,
     favoriteTreat: "fish",
     secondaryParticle: "heart",
@@ -174,6 +177,7 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     kind: "bird",
     r2Path: "mascots/bird-parakeet.webp",
     r2Url: `${R2_BASE}/mascots/bird-parakeet.webp`,
+    chewUrl: `${R2_BASE}/mascots/bird-parakeet-chew.webp`,
     fallbackSrc: FALLBACK_ART.parakeet,
     favoriteTreat: "note",
     secondaryParticle: "sparkle",
@@ -193,11 +197,11 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     fallbackSrc: FALLBACK_ART.bluebird,
     favoriteTreat: "note",
     secondaryParticle: "sparkle",
-    zone: "hero-top-left",
+    zone: "edge-right",
     depth: 0.9,
     sizePx: { mobile: 44, tablet: 56, desktop: 66 },
-    preload: true,
-    visibility: "tablet-up",
+    preload: false,
+    visibility: "desktop-only",
     jumpHeightPx: 24,
   },
   {
@@ -222,6 +226,7 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     kind: "dog",
     r2Path: "mascots/dog-corgi.webp",
     r2Url: `${R2_BASE}/mascots/dog-corgi.webp`,
+    chewUrl: `${R2_BASE}/mascots/dog-corgi-chew.webp`,
     fallbackSrc: FALLBACK_ART.corgi,
     favoriteTreat: "bone",
     secondaryParticle: "paw",

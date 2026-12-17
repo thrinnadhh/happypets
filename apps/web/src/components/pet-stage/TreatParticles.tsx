@@ -20,6 +20,8 @@ const PARTICLE_EMOJI: Record<TreatParticleKind, string> = {
   note: "🎵",
   sparkle: "✨",
   heart: "💖",
+  crumb: "🍪",
+  yum: "😋",
 };
 
 export const MAX_ACTIVE_PARTICLES = 24;

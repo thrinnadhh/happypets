@@ -6,6 +6,36 @@ import { ActiveParticle, MAX_ACTIVE_PARTICLES, TreatParticles } from "./TreatPar
 
 const PETS_PAUSED_STORAGE_KEY = "happypets_pets_paused";
 
+const ZONE_POSITION: Record<string, string> = {
+  "hero-top-left": "left-3 top-3 sm:left-6 sm:top-4",
+  "hero-top-right": "right-4 top-3 sm:right-[10%] sm:top-5",
+  "hero-left": "left-2 bottom-1 sm:left-4 sm:bottom-2",
+  "hero-right": "right-2 bottom-10 sm:right-[18%] sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2",
+  "hero-bottom-right": "right-3 bottom-1 sm:right-6 sm:bottom-2",
+};
+
+const ZONE_COORDS: Record<string, { x: number; y: number }> = {
+  "hero-top-left": { x: 10, y: 15 },
+  "hero-top-right": { x: 84, y: 22 },
+  "hero-left": { x: 11, y: 74 },
+  "hero-right": { x: 68, y: 46 },
+  "hero-bottom-right": { x: 88, y: 76 },
+};
+
+const ARRIVAL_DELAYS: Record<string, number> = {
+  "hero-right": 400,
+  "hero-left": 450,
+  "hero-top-right": 470,
+  "hero-bottom-right": 500,
+};
+
+const TOSSED_TREATS = [
+  { id: "dog-bone", emoji: "🦴", targetX: 68, peakY: 22, targetY: 44, duration: 0.42 },
+  { id: "cat-fish", emoji: "🐟", targetX: 11, peakY: 44, targetY: 74, duration: 0.46 },
+  { id: "bird-seed", emoji: "🌻", targetX: 84, peakY: 12, targetY: 22, duration: 0.48 },
+  { id: "corgi-bone", emoji: "🦴", targetX: 88, peakY: 40, targetY: 76, duration: 0.52 },
+];
+
 function readReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
@@ -35,7 +65,7 @@ export function HeroPetOverlay({
   const [reducedMotion, setReducedMotion] = useState(readReducedMotion);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [celebrateSignal, setCelebrateSignal] = useState(0);
-  const [tossedTreatVisible, setTossedTreatVisible] = useState(false);
+  const [tossedBurstId, setTossedBurstId] = useState(0);
   const [particles, setParticles] = useState<ActiveParticle[]>([]);
 
   const effectivelyPaused = userPaused || tabHidden || offScreen;
@@ -85,16 +115,16 @@ export function HeroPetOverlay({
     [effectivelyPaused, reducedMotion],
   );
 
-  // Trigger treat toss celebration when parent increments tossTrigger or cart-add fires
+  // Trigger treat toss flight + eat-then-smile sequence when parent increments tossTrigger or cart-add fires
   useEffect(() => {
     if (!tossTrigger || reducedMotion || effectivelyPaused) return;
-    setTossedTreatVisible(true);
+    setTossedBurstId(tossTrigger);
     setCelebrateSignal((c) => c + 1);
-    spawnBurst(52, 42, "bone", "heart");
-    spawnBurst(82, 68, "paw", "sparkle");
-    const timer = window.setTimeout(() => setTossedTreatVisible(false), 900);
+    const timer = window.setTimeout(() => {
+      setTossedBurstId((current) => (current === tossTrigger ? 0 : current));
+    }, 600);
     return () => window.clearTimeout(timer);
-  }, [effectivelyPaused, reducedMotion, spawnBurst, tossTrigger]);
+  }, [effectivelyPaused, reducedMotion, tossTrigger]);
 
   useEffect(() => {
     const handleMouseMove = (event: MouseEvent): void => {
@@ -122,58 +152,78 @@ export function HeroPetOverlay({
 
   const heroPets = PET_MANIFEST.filter((p) => p.zone.startsWith("hero-"));
 
-  const zonePosition: Record<string, string> = {
-    "hero-top-left": "left-3 top-3 sm:left-6 sm:top-4",
-    "hero-top-right": "right-4 top-3 sm:right-[10%] sm:top-5",
-    "hero-left": "left-2 bottom-1 sm:left-4 sm:bottom-2",
-    "hero-right": "right-2 bottom-10 sm:right-[18%] sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2",
-    "hero-bottom-right": "right-3 bottom-1 sm:right-6 sm:bottom-2",
-  };
+  const handleTreatPhase = useCallback(
+    (pet: PetManifestEntry, phase: "bite" | "smile") => {
+      const coords = ZONE_COORDS[pet.zone] ?? { x: 50, y: 50 };
+      if (phase === "bite") {
+        spawnBurst(coords.x, coords.y, "crumb", "sparkle");
+      } else {
+        spawnBurst(coords.x, coords.y - 6, "heart", pet.favoriteTreat);
+      }
+    },
+    [spawnBurst],
+  );
 
-  const zoneCoords: Record<string, { x: number; y: number }> = {
-    "hero-top-left": { x: 10, y: 15 },
-    "hero-top-right": { x: 86, y: 18 },
-    "hero-left": { x: 12, y: 80 },
-    "hero-right": { x: 68, y: 52 },
-    "hero-bottom-right": { x: 88, y: 82 },
+  const handleTossClick = (): void => {
+    if (userPaused) {
+      setUserPaused(false);
+      try {
+        localStorage.setItem(PETS_PAUSED_STORAGE_KEY, "false");
+      } catch {
+        // Ignore storage quota errors
+      }
+      window.dispatchEvent(new CustomEvent("happypets:pets-pause", { detail: false }));
+    }
+    onTossTreat();
   };
 
   return (
     <div
       ref={stageRef}
-      className="pointer-events-none absolute inset-0 z-[15] overflow-hidden"
+      className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
     >
       <TreatParticles particles={particles} reducedMotion={reducedMotion} />
 
-      {/* Arcing tossed treat */}
+      {/* Arcing tossed treats aimed straight at each pet's mouth */}
       <AnimatePresence>
-        {tossedTreatVisible && !reducedMotion && !effectivelyPaused ? (
-          <motion.span
-            initial={{ opacity: 0, x: "22vw", y: 190, scale: 0.6, rotate: -30 }}
-            animate={{ opacity: [0, 1, 1, 0], x: "52vw", y: [190, 48, 120], scale: [0.7, 1.4, 0.9], rotate: 240 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-none absolute left-0 top-0 text-3xl drop-shadow-glow"
-            aria-hidden="true"
-          >
-            🦴
-          </motion.span>
-        ) : null}
+        {tossedBurstId > 0 && !reducedMotion && !effectivelyPaused
+          ? TOSSED_TREATS.map((treat) => (
+              <motion.span
+                key={`${tossedBurstId}-${treat.id}`}
+                initial={{ opacity: 0, left: "48%", top: "86%", scale: 0.65, rotate: -25 }}
+                animate={{
+                  opacity: [0, 1, 1, 0],
+                  left: ["48%", `${(48 + treat.targetX) / 2}%`, `${treat.targetX}%`],
+                  top: ["86%", `${treat.peakY}%`, `${treat.targetY}%`],
+                  scale: [0.7, 1.35, 0.9, 0.4],
+                  rotate: 260,
+                }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: treat.duration, ease: [0.22, 1, 0.36, 1] }}
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-2xl sm:text-3xl drop-shadow-glow"
+                aria-hidden="true"
+              >
+                {treat.emoji}
+              </motion.span>
+            ))
+          : null}
       </AnimatePresence>
 
       {/* Hero peripheral pets */}
       {heroPets.map((pet) => (
-        <div key={pet.id} className={`pointer-events-none absolute ${zonePosition[pet.zone] ?? ""}`}>
+        <div key={pet.id} className={`pointer-events-none absolute ${ZONE_POSITION[pet.zone] ?? ""}`}>
           <PetSprite
             pet={pet}
             paused={effectivelyPaused}
             reducedMotion={reducedMotion}
             celebrateSignal={celebrateSignal}
+            arrivalDelayMs={ARRIVAL_DELAYS[pet.zone] ?? 440}
             parallax={parallax}
             onPetInteract={(clickedPet: PetManifestEntry) => {
-              const coords = zoneCoords[clickedPet.zone] ?? { x: 50, y: 50 };
+              const coords = ZONE_COORDS[clickedPet.zone] ?? { x: 50, y: 50 };
               spawnBurst(coords.x, coords.y, clickedPet.favoriteTreat, clickedPet.secondaryParticle);
             }}
+            onTreatPhase={handleTreatPhase}
           />
         </div>
       ))}
@@ -182,7 +232,7 @@ export function HeroPetOverlay({
       <div className="pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/70 bg-white/85 px-2.5 py-1 shadow-soft backdrop-blur-md">
         <button
           type="button"
-          onClick={onTossTreat}
+          onClick={handleTossClick}
           className="rounded-full bg-brand-gradient px-3 py-1 text-[11px] font-bold text-ink transition hover:opacity-90 active:scale-95"
         >
           Toss a Treat 🦴
