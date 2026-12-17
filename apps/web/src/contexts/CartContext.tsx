@@ -164,6 +164,7 @@ export function CartProvider({ children }: { children: React.ReactNode }): JSX.E
       writeGuestCart(next);
       setItems(hydrateGuestCart(next));
       setError("");
+      window.dispatchEvent(new CustomEvent("happypets:cart-add", { detail: { productId, quantity } }));
       return;
     }
 
@@ -192,6 +193,7 @@ export function CartProvider({ children }: { children: React.ReactNode }): JSX.E
       }
       setItems(nextItems);
       setError("");
+      window.dispatchEvent(new CustomEvent("happypets:cart-add", { detail: { productId, quantity } }));
     } catch (issue) {
       if (isDevelopment) {
         console.error("[cart][frontend] addToCart failed", {

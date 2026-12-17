@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Navbar } from "@/components/layout/Navbar";
+import { HeroPetOverlay, HomepagePetStage } from "@/components/pet-stage/HomepagePetStage";
 import { ProductCard } from "@/components/products/ProductCard";
 import { useCatalog } from "@/contexts/CatalogContext";
 import {
@@ -105,7 +106,15 @@ function CategoryChips(): JSX.Element {
   );
 }
 
-function BannerSlider({ banners }: { banners: Banner[] }): JSX.Element {
+function BannerSlider({
+  banners,
+  tossTrigger,
+  onTossTreat,
+}: {
+  banners: Banner[];
+  tossTrigger: number;
+  onTossTreat: () => void;
+}): JSX.Element {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -157,6 +166,7 @@ function BannerSlider({ banners }: { banners: Banner[] }): JSX.Element {
             🐕
           </div>
         </div>
+        <HeroPetOverlay tossTrigger={tossTrigger} onTossTreat={onTossTreat} />
       </section>
     );
   }
@@ -181,7 +191,7 @@ function BannerSlider({ banners }: { banners: Banner[] }): JSX.Element {
         />
       </AnimatePresence>
       {banners.length > 1 && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
+        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 flex gap-2 z-20">
           {banners.map((_, index) => (
             <button
               key={index}
@@ -195,6 +205,7 @@ function BannerSlider({ banners }: { banners: Banner[] }): JSX.Element {
           ))}
         </div>
       )}
+      <HeroPetOverlay tossTrigger={tossTrigger} onTossTreat={onTossTreat} />
     </section>
   );
 }
@@ -204,6 +215,13 @@ export function CustomerHomePage(): JSX.Element {
   const { products, loading } = useCatalog();
   const [banners, setBanners] = useState<Banner[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [tossTrigger, setTossTrigger] = useState(0);
+
+  useEffect(() => {
+    const onCartAdd = (): void => setTossTrigger((c) => c + 1);
+    window.addEventListener("happypets:cart-add", onCartAdd);
+    return () => window.removeEventListener("happypets:cart-add", onCartAdd);
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -273,6 +291,7 @@ export function CustomerHomePage(): JSX.Element {
   return (
     <PageTransition className="min-h-screen bg-page">
       <Navbar />
+      <HomepagePetStage tossTrigger={tossTrigger} />
       <main className="mx-auto flex max-w-[1500px] flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
         {/* Search Bar */}
         <section className="relative z-10">
@@ -352,7 +371,11 @@ export function CustomerHomePage(): JSX.Element {
           ) : null}
         </section>
 
-        <BannerSlider banners={sortedBanners} />
+        <BannerSlider
+          banners={sortedBanners}
+          tossTrigger={tossTrigger}
+          onTossTreat={() => setTossTrigger((c) => c + 1)}
+        />
 
         {/* Quick Banner Actions: Request a Product & Requested Products */}
         <section className="grid gap-3 sm:grid-cols-2">
