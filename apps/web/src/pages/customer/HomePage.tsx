@@ -135,35 +135,42 @@ function BannerSlider({
   if (!banners.length) {
     return (
       <section
-        className="relative overflow-hidden rounded-2xl"
-        style={{ background: "linear-gradient(135deg, #0df2f2 0%, #00a8a8 50%, #005f60 100%)" }}
+        className="relative overflow-hidden rounded-3xl border border-[#f2e2cf] shadow-sm"
+        style={{ background: "linear-gradient(135deg, #fdf7ed 0%, #fcecd9 60%, #fbe4cd 100%)" }}
       >
-        <div className="relative flex h-[260px] items-center px-8 sm:h-[320px] md:h-[400px]">
+        {/* Organic pastel background shapes matching the reference illustration */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute -top-16 right-[14%] h-72 w-72 rounded-full bg-[#f6c978]/55 sm:h-96 sm:w-96" />
+          <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#f48668]/80 sm:h-80 sm:w-80" />
+          <div className="absolute -bottom-20 right-[4%] h-56 w-72 rounded-[48%] bg-[#8acbc8]/75 sm:h-64 sm:w-80" />
+        </div>
+
+        <div className="relative z-10 flex h-[310px] items-center px-6 pb-10 sm:h-[360px] sm:px-12 sm:pb-8 md:h-[430px] md:pl-20">
           <div className="max-w-lg">
-            <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold uppercase tracking-widest text-white backdrop-blur-sm">
-              🐾 New Collection
+            <span className="inline-block rounded-full bg-[#f48668]/15 px-3.5 py-1 text-xs font-bold uppercase tracking-widest text-[#b84c32]">
+              🐾 Treats, Toys & Joy
             </span>
-            <h1 className="mt-4 text-4xl font-extrabold leading-tight text-white sm:text-5xl md:text-6xl">
-              Playtime Just Got{" "}
-              <span className="rounded-lg bg-white/20 px-2 py-1">Bouncier!</span>
+            <h1 className="mt-3 text-4xl font-extrabold leading-[1.1] tracking-tight text-[#4c2f1d] sm:text-5xl md:text-6xl">
+              Every Treat,{" "}
+              <span className="block">Pure Joy! 🐾</span>
             </h1>
-            <p className="mt-4 text-lg text-white/80">
-              Discover the most fun toys & treats for your furry best friends.
+            <p className="mt-3 max-w-md text-base font-medium text-[#6e4e3a] sm:text-lg">
+              Give your best friends the happiest moments with wholesome snacks, toys &amp; care.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link
-                to="/category/Dog"
-                className="rounded-xl bg-white px-6 py-2.5 text-sm font-bold text-brand-700 shadow-glow transition hover:shadow-glow hover:scale-105"
+                to="/category/treats"
+                className="rounded-full bg-[#f48668] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:scale-105 hover:bg-[#e57355]"
               >
-                Shop Now
+                Shop Treats
               </Link>
-              <button className="rounded-xl border-2 border-white/60 bg-transparent px-6 py-2.5 text-sm font-bold text-white transition hover:bg-white/10">
-                Browse All
-              </button>
+              <Link
+                to="/category/dog"
+                className="rounded-full border-2 border-[#d9b89c] bg-white/85 px-6 py-2.5 text-sm font-bold text-[#4c2f1d] transition hover:bg-white"
+              >
+                Explore Toys
+              </Link>
             </div>
-          </div>
-          <div className="absolute right-8 top-1/2 hidden -translate-y-1/2 text-[120px] opacity-20 md:block">
-            🐕
           </div>
         </div>
         <HeroPetOverlay tossTrigger={tossTrigger} onTossTreat={onTossTreat} />

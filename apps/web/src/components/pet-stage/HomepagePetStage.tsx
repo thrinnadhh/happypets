@@ -124,16 +124,18 @@ export function HeroPetOverlay({
 
   const zonePosition: Record<string, string> = {
     "hero-top-left": "left-3 top-3 sm:left-6 sm:top-4",
-    "hero-top-right": "right-4 top-3 sm:right-8 sm:top-4",
-    "hero-left": "left-2 bottom-2 sm:left-6 sm:bottom-3",
-    "hero-right": "right-3 bottom-2 sm:right-8 sm:bottom-3",
+    "hero-top-right": "right-4 top-3 sm:right-[10%] sm:top-5",
+    "hero-left": "left-2 bottom-1 sm:left-4 sm:bottom-2",
+    "hero-right": "right-2 bottom-10 sm:right-[18%] sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2",
+    "hero-bottom-right": "right-3 bottom-1 sm:right-6 sm:bottom-2",
   };
 
   const zoneCoords: Record<string, { x: number; y: number }> = {
     "hero-top-left": { x: 10, y: 15 },
-    "hero-top-right": { x: 88, y: 15 },
-    "hero-left": { x: 12, y: 76 },
-    "hero-right": { x: 85, y: 74 },
+    "hero-top-right": { x: 86, y: 18 },
+    "hero-left": { x: 12, y: 80 },
+    "hero-right": { x: 68, y: 52 },
+    "hero-bottom-right": { x: 88, y: 82 },
   };
 
   return (

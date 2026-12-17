@@ -10,7 +10,7 @@ export interface PetManifestEntry {
   fallbackSrc: string;
   favoriteTreat: TreatParticleKind;
   secondaryParticle: TreatParticleKind;
-  zone: "hero-right" | "hero-left" | "hero-top-left" | "hero-top-right" | "edge-left" | "edge-right" | "lower-left" | "lower-right";
+  zone: "hero-right" | "hero-left" | "hero-top-left" | "hero-top-right" | "hero-bottom-right" | "edge-left" | "edge-right" | "lower-left" | "lower-right";
   depth: number;
   sizePx: { mobile: number; tablet: number; desktop: number };
   preload: boolean;
@@ -147,10 +147,10 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     secondaryParticle: "paw",
     zone: "hero-right",
     depth: 1.15,
-    sizePx: { mobile: 68, tablet: 86, desktop: 108 },
+    sizePx: { mobile: 86, tablet: 136, desktop: 184 },
     preload: true,
     visibility: "all",
-    jumpHeightPx: 38,
+    jumpHeightPx: 42,
   },
   {
     id: "orange-tabby",
@@ -163,7 +163,7 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     secondaryParticle: "heart",
     zone: "hero-left",
     depth: 1.0,
-    sizePx: { mobile: 60, tablet: 78, desktop: 94 },
+    sizePx: { mobile: 66, tablet: 92, desktop: 116 },
     preload: true,
     visibility: "all",
     jumpHeightPx: 34,
@@ -179,7 +179,7 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     secondaryParticle: "sparkle",
     zone: "hero-top-right",
     depth: 1.25,
-    sizePx: { mobile: 48, tablet: 60, desktop: 70 },
+    sizePx: { mobile: 54, tablet: 74, desktop: 90 },
     preload: true,
     visibility: "all",
     jumpHeightPx: 26,
@@ -225,11 +225,11 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     fallbackSrc: FALLBACK_ART.corgi,
     favoriteTreat: "bone",
     secondaryParticle: "paw",
-    zone: "edge-left",
-    depth: 1.0,
-    sizePx: { mobile: 54, tablet: 72, desktop: 88 },
-    preload: false,
-    visibility: "desktop-only",
+    zone: "hero-bottom-right",
+    depth: 1.1,
+    sizePx: { mobile: 64, tablet: 96, desktop: 124 },
+    preload: true,
+    visibility: "tablet-up",
     jumpHeightPx: 36,
   },
   {
