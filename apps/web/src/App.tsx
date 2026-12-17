@@ -1,35 +1,87 @@
 import { AnimatePresence } from "framer-motion";
-import { useEffect, useRef } from "react";
+import { Suspense, lazy, useEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Loader } from "@/components/common/Loader";
 import { ProtectedRoute } from "@/components/common/ProtectedRoute";
-import { AppointmentsPage } from "@/pages/customer/AppointmentsPage";
-import { ContactPage } from "@/pages/customer/ContactPage";
-import { CategoryPage } from "@/pages/customer/CategoryPage";
-import { CartPage } from "@/pages/customer/CartPage";
-import { FavoritesPage } from "@/pages/customer/FavoritesPage";
-import { HistoryPage } from "@/pages/customer/HistoryPage";
 import { CustomerHomePage } from "@/pages/customer/HomePage";
-import { OrdersPage } from "@/pages/customer/OrdersPage";
-import { ProductDetailPage } from "@/pages/customer/ProductDetailPage";
-import { ProductRequestPage } from "@/pages/customer/ProductRequestPage";
-import { RequestedProductsPage } from "@/pages/customer/RequestedProductsPage";
-import { ProfilePage } from "@/pages/customer/ProfilePage";
-import { SupportPage } from "@/pages/customer/SupportPage";
-import { AdminBannersPage } from "@/pages/admin/BannersPage";
-import { AdminCouponsPage } from "@/pages/admin/CouponsPage";
-import { AdminDashboardPage } from "@/pages/admin/DashboardPage";
-import { AdminDeliveryPage } from "@/pages/admin/DeliveryPage";
-import { AdminGroomingPage } from "@/pages/admin/GroomingPage";
-import { AdminOrdersPage } from "@/pages/admin/OrdersPage";
-import { AdminProductRequestsPage } from "@/pages/admin/ProductRequestsPage";
-import { AdminProductsPage } from "@/pages/admin/ProductsPage";
-import { LoginPage } from "@/pages/LoginPage";
-import { SuperAdminAdminsPage } from "@/pages/superadmin/AdminsPage";
-import { SuperAdminAnalyticsPage } from "@/pages/superadmin/AnalyticsPage";
-import { SuperAdminDashboardPage } from "@/pages/superadmin/DashboardPage";
-import { SuperAdminShopsPage } from "@/pages/superadmin/ShopsPage";
 import { RoleRedirect } from "@/components/common/RoleRedirect";
 import { trackEvent } from "@/lib/analytics.js";
+
+const AppointmentsPage = lazy(() =>
+  import("@/pages/customer/AppointmentsPage").then((m) => ({ default: m.AppointmentsPage })),
+);
+const ContactPage = lazy(() =>
+  import("@/pages/customer/ContactPage").then((m) => ({ default: m.ContactPage })),
+);
+const CategoryPage = lazy(() =>
+  import("@/pages/customer/CategoryPage").then((m) => ({ default: m.CategoryPage })),
+);
+const CartPage = lazy(() =>
+  import("@/pages/customer/CartPage").then((m) => ({ default: m.CartPage })),
+);
+const FavoritesPage = lazy(() =>
+  import("@/pages/customer/FavoritesPage").then((m) => ({ default: m.FavoritesPage })),
+);
+const HistoryPage = lazy(() =>
+  import("@/pages/customer/HistoryPage").then((m) => ({ default: m.HistoryPage })),
+);
+const OrdersPage = lazy(() =>
+  import("@/pages/customer/OrdersPage").then((m) => ({ default: m.OrdersPage })),
+);
+const ProductDetailPage = lazy(() =>
+  import("@/pages/customer/ProductDetailPage").then((m) => ({ default: m.ProductDetailPage })),
+);
+const ProductRequestPage = lazy(() =>
+  import("@/pages/customer/ProductRequestPage").then((m) => ({ default: m.ProductRequestPage })),
+);
+const RequestedProductsPage = lazy(() =>
+  import("@/pages/customer/RequestedProductsPage").then((m) => ({ default: m.RequestedProductsPage })),
+);
+const ProfilePage = lazy(() =>
+  import("@/pages/customer/ProfilePage").then((m) => ({ default: m.ProfilePage })),
+);
+const SupportPage = lazy(() =>
+  import("@/pages/customer/SupportPage").then((m) => ({ default: m.SupportPage })),
+);
+const LoginPage = lazy(() =>
+  import("@/pages/LoginPage").then((m) => ({ default: m.LoginPage })),
+);
+const AdminBannersPage = lazy(() =>
+  import("@/pages/admin/BannersPage").then((m) => ({ default: m.AdminBannersPage })),
+);
+const AdminCouponsPage = lazy(() =>
+  import("@/pages/admin/CouponsPage").then((m) => ({ default: m.AdminCouponsPage })),
+);
+const AdminDashboardPage = lazy(() =>
+  import("@/pages/admin/DashboardPage").then((m) => ({ default: m.AdminDashboardPage })),
+);
+const AdminDeliveryPage = lazy(() =>
+  import("@/pages/admin/DeliveryPage").then((m) => ({ default: m.AdminDeliveryPage })),
+);
+const AdminGroomingPage = lazy(() =>
+  import("@/pages/admin/GroomingPage").then((m) => ({ default: m.AdminGroomingPage })),
+);
+const AdminOrdersPage = lazy(() =>
+  import("@/pages/admin/OrdersPage").then((m) => ({ default: m.AdminOrdersPage })),
+);
+const AdminProductRequestsPage = lazy(() =>
+  import("@/pages/admin/ProductRequestsPage").then((m) => ({ default: m.AdminProductRequestsPage })),
+);
+const AdminProductsPage = lazy(() =>
+  import("@/pages/admin/ProductsPage").then((m) => ({ default: m.AdminProductsPage })),
+);
+const SuperAdminAdminsPage = lazy(() =>
+  import("@/pages/superadmin/AdminsPage").then((m) => ({ default: m.SuperAdminAdminsPage })),
+);
+const SuperAdminAnalyticsPage = lazy(() =>
+  import("@/pages/superadmin/AnalyticsPage").then((m) => ({ default: m.SuperAdminAnalyticsPage })),
+);
+const SuperAdminDashboardPage = lazy(() =>
+  import("@/pages/superadmin/DashboardPage").then((m) => ({ default: m.SuperAdminDashboardPage })),
+);
+const SuperAdminShopsPage = lazy(() =>
+  import("@/pages/superadmin/ShopsPage").then((m) => ({ default: m.SuperAdminShopsPage })),
+);
 
 export default function App(): JSX.Element {
   const location = useLocation();
@@ -53,8 +105,9 @@ export default function App(): JSX.Element {
   }, [location.hash, location.pathname, location.search]);
 
   return (
-    <AnimatePresence mode="wait">
-      <Routes location={location} key={location.pathname}>
+    <Suspense fallback={<Loader label="Loading HappyPets…" />}>
+      <AnimatePresence mode="wait">
+        <Routes location={location} key={location.pathname}>
         <Route path="/" element={<RoleRedirect />} />
         <Route path="/login" element={<LoginPage />} />
 
@@ -190,5 +243,6 @@ export default function App(): JSX.Element {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AnimatePresence>
+    </Suspense>
   );
 }

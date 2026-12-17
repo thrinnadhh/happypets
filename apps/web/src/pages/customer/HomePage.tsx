@@ -13,7 +13,7 @@ import {
   sortProductsByPosition,
 } from "@/data/catalog";
 import { calculateDiscountedPrice, formatInr } from "@/lib/commerce";
-import { fetchBannersFromSupabase, fetchPublicProductRequestsFromSupabase } from "@/lib/supabase";
+import { fetchBannersFromSupabase } from "@/lib/supabase";
 import { Banner, Product, ProductCategory } from "@/types";
 
 const categoryEmojis: Record<string, string> = {
@@ -202,21 +202,12 @@ export function CustomerHomePage(): JSX.Element {
   const navigate = useNavigate();
   const { products, loading } = useCatalog();
   const [banners, setBanners] = useState<Banner[]>([]);
-  const [requestedCount, setRequestedCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     void (async () => {
       try { setBanners(await fetchBannersFromSupabase()); }
       catch { setBanners([]); }
-    })();
-    void (async () => {
-      try {
-        const list = await fetchPublicProductRequestsFromSupabase();
-        setRequestedCount(list.length);
-      } catch {
-        setRequestedCount(0);
-      }
     })();
   }, []);
 
@@ -391,7 +382,7 @@ export function CustomerHomePage(): JSX.Element {
               <div>
                 <p className="text-sm font-extrabold text-ink">Requested Products</p>
                 <p className="text-xs text-muted">
-                  View all requests{requestedCount ? ` (${requestedCount})` : ""} &amp; update quantities
+                  View all requests &amp; update quantities
                 </p>
               </div>
             </div>

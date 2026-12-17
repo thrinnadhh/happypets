@@ -19,6 +19,46 @@ export interface WorkerEnv extends BaseEnv {
   ASSETS: Fetcher;
 }
 
+async function serveWithEdgeCache(
+  request: Request,
+  ctx: ExecutionContext,
+  handler: () => Promise<Response>,
+): Promise<Response> {
+  const edgeCache = (caches as unknown as { default?: Cache }).default;
+  if (!edgeCache) {
+    return handler();
+  }
+
+  const cacheKey = new Request(new URL(request.url).toString(), { method: "GET" });
+  const cached = await edgeCache.match(cacheKey);
+  if (cached) {
+    const res = new Response(cached.body, cached);
+    res.headers.set("X-Edge-Cache", "HIT");
+    return res;
+  }
+
+  const fresh = await handler();
+  if (fresh.status === 200) {
+    const toStore = fresh.clone();
+    toStore.headers.set("X-Edge-Cache", "MISS");
+    ctx.waitUntil(edgeCache.put(cacheKey, toStore));
+  }
+  return fresh;
+}
+
+async function purgeEdgeCatalogCache(origin: string, productId?: string): Promise<void> {
+  const edgeCache = (caches as unknown as { default?: Cache }).default;
+  if (!edgeCache) return;
+
+  const paths = [
+    "/api/catalog/products",
+    "/api/catalog/categories",
+    "/api/catalog/banners",
+    ...(productId ? [`/api/catalog/products/${encodeURIComponent(productId)}`] : []),
+  ];
+  await Promise.all(paths.map((p) => edgeCache.delete(new Request(`${origin}${p}`, { method: "GET" }))));
+}
+
 async function handleMediaUpload(request: Request, env: WorkerEnv): Promise<Response> {
   const admin = await requireAdminUser(request, env);
 
@@ -127,7 +167,7 @@ async function handleMediaDelete(request: Request, env: WorkerEnv): Promise<Resp
 }
 
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
 
@@ -142,12 +182,14 @@ export default {
         }
 
         if (pathname === "/api/catalog/products" && request.method === "GET") {
-          const result = await getOrSetCache(env, CACHE_KEYS.products, 300, () =>
-            fetchPublicProductsPayload(env),
-          );
-          return jsonResponse(result.value, 200, {
-            "X-Cache": result.cacheStatus,
-            "Cache-Control": "public, max-age=60, s-maxage=300",
+          return await serveWithEdgeCache(request, ctx, async () => {
+            const result = await getOrSetCache(env, CACHE_KEYS.products, 300, () =>
+              fetchPublicProductsPayload(env),
+            );
+            return jsonResponse(result.value, 200, {
+              "X-Cache": result.cacheStatus,
+              "Cache-Control": "public, max-age=60, s-maxage=300",
+            });
           });
         }
 
@@ -156,37 +198,43 @@ export default {
           if (!id || id.includes("/")) {
             throw new ApiError(400, "Invalid product id.");
           }
-          const result = await getOrSetCache(env, CACHE_KEYS.product(id), 300, () =>
-            fetchPublicProductByIdPayload(env, id),
-          );
-          if (!result.value.product) {
-            return jsonResponse({ error: "Product not found." }, 404, {
+          return await serveWithEdgeCache(request, ctx, async () => {
+            const result = await getOrSetCache(env, CACHE_KEYS.product(id), 300, () =>
+              fetchPublicProductByIdPayload(env, id),
+            );
+            if (!result.value.product) {
+              return jsonResponse({ error: "Product not found." }, 404, {
+                "X-Cache": result.cacheStatus,
+              });
+            }
+            return jsonResponse(result.value, 200, {
               "X-Cache": result.cacheStatus,
+              "Cache-Control": "public, max-age=60, s-maxage=300",
             });
-          }
-          return jsonResponse(result.value, 200, {
-            "X-Cache": result.cacheStatus,
-            "Cache-Control": "public, max-age=60, s-maxage=300",
           });
         }
 
         if (pathname === "/api/catalog/categories" && request.method === "GET") {
-          const result = await getOrSetCache(env, CACHE_KEYS.categories, 900, () =>
-            fetchPublicCategoriesPayload(env),
-          );
-          return jsonResponse({ categories: result.value }, 200, {
-            "X-Cache": result.cacheStatus,
-            "Cache-Control": "public, max-age=120, s-maxage=900",
+          return await serveWithEdgeCache(request, ctx, async () => {
+            const result = await getOrSetCache(env, CACHE_KEYS.categories, 900, () =>
+              fetchPublicCategoriesPayload(env),
+            );
+            return jsonResponse({ categories: result.value }, 200, {
+              "X-Cache": result.cacheStatus,
+              "Cache-Control": "public, max-age=120, s-maxage=900",
+            });
           });
         }
 
         if (pathname === "/api/catalog/banners" && request.method === "GET") {
-          const result = await getOrSetCache(env, CACHE_KEYS.banners, 600, () =>
-            fetchPublicBannersPayload(env),
-          );
-          return jsonResponse({ banners: result.value }, 200, {
-            "X-Cache": result.cacheStatus,
-            "Cache-Control": "public, max-age=60, s-maxage=600",
+          return await serveWithEdgeCache(request, ctx, async () => {
+            const result = await getOrSetCache(env, CACHE_KEYS.banners, 600, () =>
+              fetchPublicBannersPayload(env),
+            );
+            return jsonResponse({ banners: result.value }, 200, {
+              "X-Cache": result.cacheStatus,
+              "Cache-Control": "public, max-age=60, s-maxage=600",
+            });
           });
         }
 
@@ -199,6 +247,7 @@ export default {
             includeBanners?: boolean;
           };
           const invalidated = await invalidateCatalogCache(env, body);
+          await purgeEdgeCatalogCache(url.origin, body.productId);
           return jsonResponse({ invalidated });
         }
 

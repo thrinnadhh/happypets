@@ -55,6 +55,8 @@ export function ProductCard({ product }: { product: Product }): JSX.Element {
           <img
             src={product.image}
             alt={product.name}
+            loading="lazy"
+            decoding="async"
             className="h-44 w-full object-cover transition duration-500 group-hover:scale-[1.04] sm:h-48 md:h-60"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#102232]/18 via-transparent to-transparent opacity-0 transition duration-300 group-hover:opacity-100" />
