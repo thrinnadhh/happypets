@@ -17,7 +17,7 @@ type AuthContextValue = {
   loading: boolean;
   login: (payload: LoginPayload) => Promise<User>;
   sendWhatsAppOtp: (mobileNumber: string) => Promise<void>;
-  verifyWhatsAppOtp: (mobileNumber: string, otp: string) => Promise<User>;
+  verifyWhatsAppOtp: (mobileNumber: string, otp: string, preferredPet?: "dog" | "cat") => Promise<User>;
   register: (payload: SignupPayload) => Promise<SignupResult>;
   logout: () => void;
 };
@@ -123,8 +123,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }): JSX.E
     await sendWhatsAppOtpWithSupabase(mobileNumber);
   };
 
-  const verifyWhatsAppOtp = async (mobileNumber: string, otp: string): Promise<User> => {
-    const response = await verifyWhatsAppOtpWithSupabase(mobileNumber, otp);
+  const verifyWhatsAppOtp = async (
+    mobileNumber: string,
+    otp: string,
+    preferredPet: "dog" | "cat" = "dog",
+  ): Promise<User> => {
+    const response = await verifyWhatsAppOtpWithSupabase(mobileNumber, otp, preferredPet);
     setUser(response.user);
     setToken(response.session.access_token);
     return response.user;

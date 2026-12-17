@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useAuth } from "@/contexts/AuthContext";
 import { fetchPublicPetSpotlights, PetSpotlight } from "@/lib/petSpotlights";
-import { PET_MANIFEST, PetManifestEntry, TreatParticleKind } from "./petManifest";
+import { CAT_HERO_PET, PET_MANIFEST, PetManifestEntry, TreatParticleKind } from "./petManifest";
 import { PetSprite } from "./PetSprite";
 import { ActiveParticle, MAX_ACTIVE_PARTICLES, TreatParticles } from "./TreatParticles";
 
@@ -42,7 +43,7 @@ const ZONE_POSITION: Record<string, string> = {
   "hero-top-left": "left-3 top-3 sm:left-6 sm:top-4",
   "hero-top-right": "right-4 top-3 sm:right-[10%] sm:top-5",
   "hero-left": "left-2 bottom-1 sm:left-4 sm:bottom-2",
-  "hero-right": "right-2 bottom-10 sm:right-[18%] sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2",
+  "hero-right": "right-3 bottom-10 sm:left-[57%] sm:right-auto sm:top-1/2 sm:bottom-auto sm:-translate-x-1/2 sm:-translate-y-1/2",
   "hero-bottom-right": "right-3 bottom-1 sm:right-6 sm:bottom-2",
 };
 
@@ -50,7 +51,7 @@ const ZONE_COORDS: Record<string, { x: number; y: number }> = {
   "hero-top-left": { x: 10, y: 15 },
   "hero-top-right": { x: 84, y: 22 },
   "hero-left": { x: 11, y: 74 },
-  "hero-right": { x: 68, y: 46 },
+  "hero-right": { x: 57, y: 46 },
   "hero-bottom-right": { x: 88, y: 76 },
 };
 
@@ -62,7 +63,7 @@ const ARRIVAL_DELAYS: Record<string, number> = {
 };
 
 const TOSSED_TREATS = [
-  { id: "dog-bone", emoji: "🦴", targetX: 68, peakY: 22, targetY: 44, duration: 0.42 },
+  { id: "center-treat", emoji: "🦴", targetX: 57, peakY: 20, targetY: 44, duration: 0.42 },
   { id: "bird-seed", emoji: "🌻", targetX: 84, peakY: 12, targetY: 22, duration: 0.48 },
   { id: "corgi-bone", emoji: "🦴", targetX: 88, peakY: 40, targetY: 76, duration: 0.52 },
 ];
@@ -96,9 +97,20 @@ export function HeroPetOverlay({
   const [reducedMotion, setReducedMotion] = useState(readReducedMotion);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [celebrateSignal, setCelebrateSignal] = useState(0);
+  const { user } = useAuth();
   const [tossedBurstId, setTossedBurstId] = useState(0);
   const [particles, setParticles] = useState<ActiveParticle[]>([]);
   const spotlights = usePetSpotlights();
+
+  const prefersCat = (() => {
+    if (user?.preferredPet === "cat") return true;
+    if (user?.preferredPet === "dog") return false;
+    try {
+      return localStorage.getItem("happypets_preferred_pet") === "cat";
+    } catch {
+      return false;
+    }
+  })();
 
   const effectivelyPaused = userPaused || tabHidden || offScreen;
 
@@ -169,7 +181,9 @@ export function HeroPetOverlay({
     return () => window.removeEventListener("mousemove", handleMouseMove);
   }, [effectivelyPaused, reducedMotion]);
 
-  const heroPets = PET_MANIFEST.filter((p) => p.zone.startsWith("hero-"));
+  const heroPets = PET_MANIFEST.filter((p) => p.zone.startsWith("hero-")).map((pet) =>
+    prefersCat && pet.zone === "hero-right" ? CAT_HERO_PET : pet,
+  );
 
   const handleTreatPhase = useCallback(
     (pet: PetManifestEntry, phase: "bite" | "smile") => {
@@ -222,7 +236,7 @@ export function HeroPetOverlay({
                 className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-2xl sm:text-3xl drop-shadow-glow"
                 aria-hidden="true"
               >
-                {treat.emoji}
+                {treat.id === "center-treat" && prefersCat ? "🐟" : treat.emoji}
               </motion.span>
             ))
           : null}

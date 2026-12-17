@@ -151,10 +151,10 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     secondaryParticle: "paw",
     zone: "hero-right",
     depth: 1.15,
-    sizePx: { mobile: 86, tablet: 136, desktop: 184 },
+    sizePx: { mobile: 104, tablet: 168, desktop: 228 },
     preload: true,
     visibility: "all",
-    jumpHeightPx: 42,
+    jumpHeightPx: 44,
   },
   {
     id: "parakeet",
@@ -193,3 +193,22 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     jumpHeightPx: 36,
   },
 ];
+
+export const CAT_HERO_PET: PetManifestEntry = {
+  id: "orange-tabby",
+  spotlightSlotKey: "hero_cat",
+  name: "Orange Tabby",
+  kind: "cat",
+  r2Path: "mascots/cat-tabby.webp",
+  r2Url: `${R2_BASE}/mascots/cat-tabby.webp`,
+  chewUrl: `${R2_BASE}/mascots/cat-tabby-chew.webp`,
+  fallbackSrc: FALLBACK_ART.tabby,
+  favoriteTreat: "fish",
+  secondaryParticle: "heart",
+  zone: "hero-right",
+  depth: 1.15,
+  sizePx: { mobile: 100, tablet: 164, desktop: 220 },
+  preload: true,
+  visibility: "all",
+  jumpHeightPx: 40,
+};

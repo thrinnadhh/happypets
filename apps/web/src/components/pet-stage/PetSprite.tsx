@@ -302,11 +302,11 @@ export function PetSprite({
                 transformOrigin: pet.kind === "bird" ? "top center" : "center center",
               }}
               className={`group/food pointer-events-auto absolute z-20 ${
-                pet.id === "golden-retriever"
-                  ? "w-[29%] max-w-[96px]"
+                pet.zone === "hero-right"
+                  ? "w-[38%] max-w-[136px]"
                   : pet.kind === "bird"
-                    ? "w-[34%] max-w-[74px]"
-                    : "w-[28%] max-w-[74px]"
+                    ? "w-[38%] max-w-[92px]"
+                    : "w-[34%] max-w-[92px]"
               }`}
             >
               <motion.div

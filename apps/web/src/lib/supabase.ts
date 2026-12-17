@@ -69,6 +69,7 @@ type SupabaseProfileRow = {
   full_name: string | null;
   role: User["role"] | null;
   approved: boolean | null;
+  preferred_pet?: "dog" | "cat" | "bird" | null;
   last_login_at?: string | null;
 };
 
@@ -477,6 +478,7 @@ function mapProfileToUser(profile: SupabaseProfileRow): User {
     email: profile.email ?? "unknown@happypets.com",
     role: profile.role ?? "customer",
     approved: profile.approved ?? profile.role !== "admin",
+    preferredPet: profile.preferred_pet ?? undefined,
   };
 }
 
@@ -732,7 +734,7 @@ async function getCurrentProfileRow(): Promise<SupabaseProfileRow | null> {
 
   const { data, error } = await client
     .from("profiles")
-    .select("id, email, full_name, role, approved, last_login_at")
+    .select("id, email, full_name, role, approved, preferred_pet, last_login_at")
     .eq("id", authUser.id)
     .maybeSingle();
 
@@ -1708,6 +1710,7 @@ export async function sendWhatsAppOtpWithSupabase(mobileNumber: string): Promise
 export async function verifyWhatsAppOtpWithSupabase(
   mobileNumber: string,
   otp: string,
+  preferredPet: "dog" | "cat" = "dog",
 ): Promise<{ user: User; session: Session }> {
   const client = requireSupabaseClient();
   const phone = normalizeWhatsAppPhone(mobileNumber);
@@ -1738,6 +1741,7 @@ export async function verifyWhatsAppOtpWithSupabase(
         full_name: `Customer ${phone.slice(-4)}`,
         role: "customer",
         approved: true,
+        preferred_pet: preferredPet,
         last_login_at: new Date().toISOString(),
       },
       { onConflict: "id" },
@@ -1763,12 +1767,20 @@ export async function signUpWithSupabase(payload: SignupPayload): Promise<Signup
       data: {
         full_name: payload.name,
         requested_role: payload.role,
+        preferred_pet: payload.preferredPet ?? "dog",
       },
     },
   });
 
   if (error) {
     throw error;
+  }
+
+  if (data.user?.id && data.session && payload.preferredPet) {
+    await client
+      .from("profiles")
+      .update({ preferred_pet: payload.preferredPet })
+      .eq("id", data.user.id);
   }
 
   if (!data.session) {

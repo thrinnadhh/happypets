@@ -31,6 +31,13 @@ export function LoginPage(): JSX.Element {
   const [otpSent, setOtpSent] = useState(false);
   const [name, setName] = useState("");
   const [role, setRole] = useState<SignupRole>("customer");
+  const [preferredPet, setPreferredPet] = useState<"dog" | "cat">(() => {
+    try {
+      return localStorage.getItem("happypets_preferred_pet") === "cat" ? "cat" : "dog";
+    } catch {
+      return "dog";
+    }
+  });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -51,7 +58,12 @@ export function LoginPage(): JSX.Element {
           setOtpSent(true);
           setNotice(`WhatsApp verification code sent to +91 ${mobileNumber.trim()}.`);
         } else {
-          const user = await verifyWhatsAppOtp(mobileNumber, otpCode);
+          try {
+            localStorage.setItem("happypets_preferred_pet", preferredPet);
+          } catch {
+            // ignore
+          }
+          const user = await verifyWhatsAppOtp(mobileNumber, otpCode, preferredPet);
           navigate(redirectTo ?? getDefaultRoute(user), { replace: true });
         }
         return;
@@ -61,7 +73,12 @@ export function LoginPage(): JSX.Element {
         const user = await login({ email, password });
         navigate(redirectTo ?? getDefaultRoute(user), { replace: true });
       } else {
-        const result = await register({ name, email, password, role });
+        try {
+          localStorage.setItem("happypets_preferred_pet", preferredPet);
+        } catch {
+          // ignore
+        }
+        const result = await register({ name, email, password, role, preferredPet });
         if (result.user) {
           navigate(getDefaultRoute(result.user), { replace: true });
         } else {
@@ -199,6 +216,32 @@ export function LoginPage(): JSX.Element {
                 </p>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="field">
+                    <span>Which Pet Do You Have?</span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          { value: "dog", label: "Dog", emoji: "🐕" },
+                          { value: "cat", label: "Cat", emoji: "🐱" },
+                        ] as const
+                      ).map((pet) => (
+                        <button
+                          key={pet.value}
+                          type="button"
+                          onClick={() => setPreferredPet(pet.value)}
+                          className={`flex items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-semibold transition ${
+                            preferredPet === pet.value
+                              ? "border-brand-400 bg-brand-50 text-ink shadow-glow-sm"
+                              : "border-gray-200 bg-white text-muted hover:border-brand-200"
+                          }`}
+                        >
+                          <span>{pet.emoji}</span>
+                          <span>{pet.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <label className="field">
                     <span>WhatsApp Mobile Number (+91)</span>
                     <input
@@ -290,6 +333,32 @@ export function LoginPage(): JSX.Element {
                           required
                         />
                       </label>
+
+                      <div className="field">
+                        <span>Which Pet Do You Have?</span>
+                        <div className="grid grid-cols-2 gap-2">
+                          {(
+                            [
+                              { value: "dog", label: "Dog", emoji: "🐕" },
+                              { value: "cat", label: "Cat", emoji: "🐱" },
+                            ] as const
+                          ).map((pet) => (
+                            <button
+                              key={pet.value}
+                              type="button"
+                              onClick={() => setPreferredPet(pet.value)}
+                              className={`flex items-center justify-center gap-2 rounded-xl border py-2 text-sm font-semibold transition ${
+                                preferredPet === pet.value
+                                  ? "border-brand-400 bg-brand-50 text-ink shadow-glow-sm"
+                                  : "border-gray-200 bg-white text-muted hover:border-brand-200"
+                              }`}
+                            >
+                              <span>{pet.emoji}</span>
+                              <span>{pet.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
 
                       <div className="field">
                         <span>Account Type</span>

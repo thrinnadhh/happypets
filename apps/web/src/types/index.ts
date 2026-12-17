@@ -19,6 +19,7 @@ export type User = {
   email: string;
   role: Role;
   approved: boolean;
+  preferredPet?: "dog" | "cat" | "bird";
 };
 
 export type ShopLocation = {
@@ -93,6 +94,7 @@ export type SignupPayload = {
   email: string;
   password: string;
   role: SignupRole;
+  preferredPet?: "dog" | "cat" | "bird";
 };
 
 export type SignupResult = {
