@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
@@ -7,17 +8,22 @@ import {
   fetchAdminGroomingBookingsFromSupabase,
   GroomingBooking,
   GroomingBookingStatus,
+  updateGroomingBookingDetailsInSupabase,
   updateGroomingBookingStatusInSupabase,
 } from "@/lib/supabase";
 import { adminLinks } from "@/pages/admin/navigation";
 
 const BOOKING_STATUSES: GroomingBookingStatus[] = ["pending", "confirmed", "completed", "cancelled"];
+const PET_TYPES = ["Dog", "Cat", "Rabbit", "Other"];
 
 export function AdminGroomingPage(): JSX.Element {
+  const [searchParams] = useSearchParams();
   const [bookings, setBookings] = useState<GroomingBooking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState(searchParams.get("q") ?? "");
+  const [editingBooking, setEditingBooking] = useState<GroomingBooking | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -30,6 +36,18 @@ export function AdminGroomingPage(): JSX.Element {
       }
     })();
   }, []);
+
+  const filteredBookings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return bookings;
+    return bookings.filter((b) =>
+      [b.serviceName, b.petName, b.petType, b.preferredDate, b.preferredSlot, b.whatsappNumber, b.status]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [bookings, searchQuery]);
 
   const handleStatusChange = async (
     bookingId: string,
@@ -49,6 +67,31 @@ export function AdminGroomingPage(): JSX.Element {
     }
   };
 
+  const handleSaveEdit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault();
+    if (!editingBooking) return;
+    setError("");
+    setBusyId(editingBooking.id);
+    try {
+      await updateGroomingBookingDetailsInSupabase(editingBooking.id, {
+        petName: editingBooking.petName,
+        petType: editingBooking.petType,
+        preferredDate: editingBooking.preferredDate,
+        preferredSlot: editingBooking.preferredSlot,
+        whatsappNumber: editingBooking.whatsappNumber,
+        address: editingBooking.address,
+        notes: editingBooking.notes,
+        status: editingBooking.status as GroomingBookingStatus,
+      });
+      setBookings((prev) => prev.map((b) => (b.id === editingBooking.id ? editingBooking : b)));
+      setEditingBooking(null);
+    } catch (issue) {
+      setError(issue instanceof Error ? issue.message : "Unable to save booking changes.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <PageTransition className="min-h-screen bg-page">
       <main className="grid w-full gap-5 px-4 py-6 md:px-8 md:py-8 xl:grid-cols-[260px_1fr]">
@@ -61,17 +104,26 @@ export function AdminGroomingPage(): JSX.Element {
             </p>
             <h1 className="mt-2 text-3xl font-extrabold text-ink">Grooming Bookings ✂️</h1>
             <p className="mt-1 text-sm text-muted">
-              Confirm or update customer grooming bookings. Status updates reflect on customer Grooming &amp; History pages.
+              Search, edit slot/pet details, and confirm customer grooming bookings.
             </p>
+            <div className="mt-4">
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search bookings by pet name, service, date, WhatsApp, or status…"
+                className="input w-full bg-white"
+              />
+            </div>
           </section>
 
           {error ? <p className="rounded-xl bg-red-50 px-4 py-3 text-xs text-red-600">{error}</p> : null}
 
           {loading ? (
             <Loader label="Loading grooming bookings…" />
-          ) : bookings.length ? (
+          ) : filteredBookings.length ? (
             <div className="space-y-3">
-              {bookings.map((booking) => (
+              {filteredBookings.map((booking) => (
                 <div
                   key={booking.id}
                   className="card flex flex-wrap items-start justify-between gap-4 p-5"
@@ -92,8 +144,14 @@ export function AdminGroomingPage(): JSX.Element {
                     ) : null}
                   </div>
 
-                  <label className="flex items-center gap-2 text-xs font-semibold text-muted">
-                    Status
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingBooking(booking)}
+                      className="rounded-full bg-brand-100 px-3 py-1.5 text-xs font-semibold text-brand-700"
+                    >
+                      Edit
+                    </button>
                     <select
                       value={booking.status}
                       disabled={busyId === booking.id}
@@ -108,19 +166,120 @@ export function AdminGroomingPage(): JSX.Element {
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </div>
                 </div>
               ))}
             </div>
           ) : (
             <EmptyState
               icon="✂️"
-              title="No grooming bookings yet"
+              title="No matching grooming bookings"
               description="Customer bookings from /grooming will appear here."
             />
           )}
         </div>
       </main>
+
+      {editingBooking ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
+          <form onSubmit={handleSaveEdit} className="card w-full max-w-lg space-y-4 p-6">
+            <h2 className="text-xl font-extrabold text-ink">Edit Grooming Booking</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="field">
+                <span>Pet Name</span>
+                <input
+                  value={editingBooking.petName}
+                  onChange={(e) => setEditingBooking({ ...editingBooking, petName: e.target.value })}
+                  className="input"
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>Pet Type</span>
+                <select
+                  value={editingBooking.petType}
+                  onChange={(e) => setEditingBooking({ ...editingBooking, petType: e.target.value })}
+                  className="input"
+                >
+                  {PET_TYPES.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="field">
+                <span>Preferred Date</span>
+                <input
+                  type="date"
+                  value={editingBooking.preferredDate}
+                  onChange={(e) => setEditingBooking({ ...editingBooking, preferredDate: e.target.value })}
+                  className="input"
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>Time Slot</span>
+                <input
+                  value={editingBooking.preferredSlot}
+                  onChange={(e) => setEditingBooking({ ...editingBooking, preferredSlot: e.target.value })}
+                  className="input"
+                  required
+                />
+              </label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="field">
+                <span>WhatsApp Number</span>
+                <input
+                  value={editingBooking.whatsappNumber}
+                  onChange={(e) => setEditingBooking({ ...editingBooking, whatsappNumber: e.target.value })}
+                  className="input"
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>Status</span>
+                <select
+                  value={editingBooking.status}
+                  onChange={(e) =>
+                    setEditingBooking({ ...editingBooking, status: e.target.value as GroomingBookingStatus })
+                  }
+                  className="input"
+                >
+                  {BOOKING_STATUSES.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="field">
+              <span>Address</span>
+              <input
+                value={editingBooking.address}
+                onChange={(e) => setEditingBooking({ ...editingBooking, address: e.target.value })}
+                className="input"
+              />
+            </label>
+            <label className="field">
+              <span>Notes</span>
+              <textarea
+                value={editingBooking.notes}
+                onChange={(e) => setEditingBooking({ ...editingBooking, notes: e.target.value })}
+                className="input min-h-[70px] py-2"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingBooking(null)} className="btn-secondary px-4 py-2 text-xs">
+                Cancel
+              </button>
+              <button type="submit" disabled={busyId === editingBooking.id} className="btn-primary px-4 py-2 text-xs">
+                {busyId === editingBooking.id ? "Saving…" : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </PageTransition>
   );
 }

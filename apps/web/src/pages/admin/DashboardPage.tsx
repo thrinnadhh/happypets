@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -12,14 +12,23 @@ import {
 import { adminLinks } from "@/pages/admin/navigation";
 
 export function AdminDashboardPage(): JSX.Element {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [metrics, setMetrics] = useState<AdminDashboardMetrics | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchTarget, setSearchTarget] = useState<"/admin/products" | "/admin/orders" | "/admin/requests" | "/admin/grooming">("/admin/products");
 
   useEffect(() => {
     void fetchAdminDashboardMetricsFromSupabase()
       .then(setMetrics)
       .catch(() => setMetrics(null));
   }, []);
+
+  const handleDashboardSearch = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    const trimmed = searchQuery.trim();
+    navigate(trimmed ? `${searchTarget}?q=${encodeURIComponent(trimmed)}` : searchTarget);
+  };
 
   const cards = [
     {
@@ -68,6 +77,32 @@ export function AdminDashboardPage(): JSX.Element {
             <p className="mt-1 max-w-2xl text-sm text-muted">
               Live overview of your catalog, orders, product requests, and grooming bookings.
             </p>
+            <form onSubmit={handleDashboardSearch} className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search products, orders, requests, or grooming bookings…"
+                className="input flex-1 bg-white"
+              />
+              <select
+                value={searchTarget}
+                onChange={(e) =>
+                  setSearchTarget(
+                    e.target.value as "/admin/products" | "/admin/orders" | "/admin/requests" | "/admin/grooming",
+                  )
+                }
+                className="input sm:w-44 bg-white"
+              >
+                <option value="/admin/products">Products</option>
+                <option value="/admin/orders">Orders</option>
+                <option value="/admin/requests">Product Requests</option>
+                <option value="/admin/grooming">Grooming</option>
+              </select>
+              <button type="submit" className="btn-primary px-5 py-2.5 text-xs">
+                Search
+              </button>
+            </form>
             <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {cards.map((item) => (
                 <Link key={item.label} to={item.to}>

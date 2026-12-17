@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { EmptyState } from "@/components/common/EmptyState";
 import { FloatingActionButton } from "@/components/common/FloatingActionButton";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { CsvBulkUploadModal } from "@/components/products/CsvBulkUploadModal";
 import { ProductFormModal } from "@/components/products/ProductFormModal";
 import { DataTable } from "@/components/tables/DataTable";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCatalog } from "@/contexts/CatalogContext";
-import { displaySectionLabels, getCategoryLabel, productTagLabels, sortProductsByPosition } from "@/data/catalog";
+import { displaySectionLabels, getCategoryLabel, productCategories, productTagLabels, sortProductsByPosition } from "@/data/catalog";
 import { formatInr } from "@/lib/commerce";
 import { fetchSelectableShopsFromSupabase } from "@/lib/supabase";
 import { adminLinks } from "@/pages/admin/navigation";
@@ -16,22 +18,49 @@ import { Product, ProductCategory, ShopLocation } from "@/types";
 
 export function AdminProductsPage(): JSX.Element {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const { products, loading, createProduct, updateProduct, deleteProduct } = useCatalog();
   const [open, setOpen] = useState(false);
+  const [csvOpen, setCsvOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [availableShops, setAvailableShops] = useState<ShopLocation[]>([]);
+  const [searchQuery, setSearchQuery] = useState(searchParams.get("q") ?? "");
+  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const discountedCount = products.filter((product) => product.discount).length;
   const lowStockCount = products.filter((product) => product.quantity < 20).length;
   const homeCount = products.filter((product) => product.displaySection === "Home").length;
   const taggedCount = products.filter((product) => product.tags?.length).length;
   const sampleCount = products.filter((product) => product.isSample).length;
-  const orderedProducts = sortProductsByPosition(products).sort((left, right) => {
-    if (left.displaySection !== right.displaySection) {
-      return left.displaySection.localeCompare(right.displaySection);
-    }
+  const orderedProducts = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return sortProductsByPosition(products)
+      .filter((product) => {
+        if (categoryFilter !== "ALL" && product.category !== categoryFilter) {
+          return false;
+        }
+        if (!query) return true;
+        const haystack = [
+          product.name,
+          product.brand,
+          product.category,
+          product.productType,
+          product.lifeStage,
+          product.weight,
+          ...(product.tags ?? []),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(query);
+      })
+      .sort((left, right) => {
+        if (left.displaySection !== right.displaySection) {
+          return left.displaySection.localeCompare(right.displaySection);
+        }
 
-    return left.position - right.position;
-  });
+        return left.position - right.position;
+      });
+  }, [categoryFilter, products, searchQuery]);
   const existingBrandsByCategory = useMemo(() => {
     return products.reduce<Record<ProductCategory, string[]>>((accumulator, product) => {
       const current = accumulator[product.category] ?? [];
@@ -87,15 +116,46 @@ export function AdminProductsPage(): JSX.Element {
                       Create, edit, and organise products with Supabase-ready image upload and tag-based highlighting.
                     </p>
                   </div>
-                  <button
-                    onClick={() => {
-                      setEditingProduct(null);
-                      setOpen(true);
-                    }}
-                    className="btn-primary"
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCsvOpen(true)}
+                      className="btn-secondary"
+                    >
+                      📥 Bulk CSV Upload
+                    </button>
+                    <button
+                      onClick={() => {
+                        setEditingProduct(null);
+                        setOpen(true);
+                      }}
+                      className="btn-primary"
+                    >
+                      + Add Product
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search products by name, brand, type, stage, weight…"
+                    className="input flex-1 bg-white"
+                  />
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="input sm:w-48 bg-white"
                   >
-                    + Add Product
-                  </button>
+                    <option value="ALL">All Categories</option>
+                    {productCategories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {getCategoryLabel(cat)}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -253,6 +313,13 @@ export function AdminProductsPage(): JSX.Element {
 
           await createProduct(input);
         }}
+      />
+
+      <CsvBulkUploadModal
+        open={csvOpen}
+        availableShops={availableShops}
+        onClose={() => setCsvOpen(false)}
+        onCreateProduct={createProduct}
       />
     </PageTransition>
   );

@@ -3764,6 +3764,25 @@ export async function updateOrderStatusInSupabase(orderId: string, status: strin
   }
 }
 
+export async function updateOrderDetailsInSupabase(
+  orderId: string,
+  updates: { status: string; deliveryAddress: string; mobileNumber: string; deliveryTime: string },
+): Promise<void> {
+  const client = requireSupabaseClient();
+  const { error } = await client
+    .from("orders")
+    .update({
+      status: updates.status,
+      delivery_address: updates.deliveryAddress.trim(),
+      mobile_number: updates.mobileNumber.trim(),
+      delivery_time: updates.deliveryTime.trim(),
+    })
+    .eq("id", orderId);
+  if (error) {
+    throw error;
+  }
+}
+
 export async function fetchAdminProductRequestsFromSupabase(): Promise<AdminProductRequest[]> {
   const client = requireSupabaseClient();
   const { data, error } = await client
@@ -3803,6 +3822,34 @@ export async function updateProductRequestStatusInSupabase(
 ): Promise<void> {
   const client = requireSupabaseClient();
   const { error } = await client.from("product_requests").update({ status }).eq("id", requestId);
+  if (error) {
+    throw error;
+  }
+}
+
+export async function updateProductRequestDetailsInSupabase(
+  requestId: string,
+  updates: {
+    productName: string;
+    brand: string;
+    weightOrSize: string;
+    neededFrequency: ProductRequestFrequency;
+    details: string;
+    status: ProductRequestStatus;
+  },
+): Promise<void> {
+  const client = requireSupabaseClient();
+  const { error } = await client
+    .from("product_requests")
+    .update({
+      product_name: updates.productName.trim(),
+      brand: updates.brand.trim() || null,
+      weight_or_size: updates.weightOrSize.trim() || null,
+      needed_frequency: updates.neededFrequency,
+      details: updates.details.trim(),
+      status: updates.status,
+    })
+    .eq("id", requestId);
   if (error) {
     throw error;
   }
@@ -3848,6 +3895,38 @@ export async function updateGroomingBookingStatusInSupabase(
 ): Promise<void> {
   const client = requireSupabaseClient();
   const { error } = await client.from("grooming_bookings").update({ status }).eq("id", bookingId);
+  if (error) {
+    throw error;
+  }
+}
+
+export async function updateGroomingBookingDetailsInSupabase(
+  bookingId: string,
+  updates: {
+    petName: string;
+    petType: string;
+    preferredDate: string;
+    preferredSlot: string;
+    whatsappNumber: string;
+    address: string;
+    notes: string;
+    status: GroomingBookingStatus;
+  },
+): Promise<void> {
+  const client = requireSupabaseClient();
+  const { error } = await client
+    .from("grooming_bookings")
+    .update({
+      pet_name: updates.petName.trim(),
+      pet_type: updates.petType,
+      preferred_date: updates.preferredDate,
+      preferred_slot: updates.preferredSlot,
+      whatsapp_number: updates.whatsappNumber.trim(),
+      address: updates.address.trim() || null,
+      notes: updates.notes.trim() || null,
+      status: updates.status,
+    })
+    .eq("id", bookingId);
   if (error) {
     throw error;
   }
