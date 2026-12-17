@@ -174,7 +174,7 @@ export function AdminCouponsPage(): JSX.Element {
 
   return (
     <PageTransition className="min-h-screen bg-soft-grid">
-      <main className="mx-auto grid max-w-7xl gap-6 px-4 py-8 md:px-6 xl:grid-cols-[280px_1fr]">
+      <main className="grid w-full gap-6 px-4 py-8 md:px-8 xl:grid-cols-[260px_1fr]">
         <Sidebar title="Coupon Management" subtitle="Admin" links={adminLinks} />
 
         <div className="space-y-6">

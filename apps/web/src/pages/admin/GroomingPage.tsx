@@ -51,7 +51,7 @@ export function AdminGroomingPage(): JSX.Element {
 
   return (
     <PageTransition className="min-h-screen bg-page">
-      <main className="mx-auto grid max-w-7xl gap-5 px-4 py-6 md:px-6 md:py-8 xl:grid-cols-[260px_1fr]">
+      <main className="grid w-full gap-5 px-4 py-6 md:px-8 md:py-8 xl:grid-cols-[260px_1fr]">
         <Sidebar title="Admin Workspace" subtitle="Admin" links={adminLinks} />
 
         <div className="space-y-5">
