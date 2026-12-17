@@ -256,72 +256,96 @@ export function AdminProductsPage(): JSX.Element {
                       title: "Product",
                       render: (product) =>
                         quickEditId === product.id && quickDraft ? (
-                          <div className="space-y-1.5 min-w-[180px]">
+                          <div className="min-w-[210px] space-y-1.5">
                             <input
                               value={quickDraft.name}
                               onChange={(e) => setQuickDraft({ ...quickDraft, name: e.target.value })}
                               className="input py-1 text-xs"
                               placeholder="Product name"
                             />
-                            <input
-                              value={quickDraft.brand}
-                              onChange={(e) => setQuickDraft({ ...quickDraft, brand: e.target.value })}
-                              className="input py-1 text-xs"
-                              placeholder="Brand"
-                            />
+                            <div className="flex gap-1.5">
+                              <input
+                                value={quickDraft.brand}
+                                onChange={(e) => setQuickDraft({ ...quickDraft, brand: e.target.value })}
+                                className="input py-1 text-xs"
+                                placeholder="Brand"
+                              />
+                              <input
+                                value={quickDraft.weight}
+                                onChange={(e) => setQuickDraft({ ...quickDraft, weight: e.target.value })}
+                                className="input w-24 py-1 text-xs"
+                                placeholder="Pack"
+                              />
+                            </div>
                           </div>
                         ) : (
-                          <div>
-                            <p className="font-semibold text-ink">{product.name}</p>
-                            <p className="text-xs text-slate-500">{product.brand}</p>
+                          <div className="flex min-w-[220px] items-center gap-3">
+                            {product.image ? (
+                              <img
+                                src={product.image}
+                                alt={product.name}
+                                className="h-11 w-11 shrink-0 rounded-lg border border-gray-200 object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-lg">
+                                🐾
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <p className="truncate font-bold text-ink">{product.name}</p>
+                              <p className="text-xs text-slate-500">
+                                {product.brand}
+                                {product.weight ? ` · ${product.weight}` : ""}
+                                {product.packetCount > 1 ? ` (${product.packetCount} pk)` : ""}
+                              </p>
+                            </div>
                           </div>
                         ),
                     },
                     {
                       key: "category",
-                      title: "Category",
-                      render: (product) => getCategoryLabel(product.category),
+                      title: "Category & Type",
+                      render: (product) => (
+                        <div className="space-y-1 whitespace-nowrap">
+                          <span className="inline-block rounded-md bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-800">
+                            {getCategoryLabel(product.category)}
+                          </span>
+                          <p className="text-xs text-slate-500">
+                            {product.productType}
+                            {product.lifeStage ? ` · ${product.lifeStage}` : ""}
+                          </p>
+                        </div>
+                      ),
                     },
                     {
-                      key: "lifeStage",
-                      title: "Stage",
-                      render: (product) => product.lifeStage || "—",
-                    },
-                    {
-                      key: "productType",
-                      title: "Product Type",
-                      render: (product) => product.productType,
-                    },
-                    {
-                      key: "displaySection",
-                      title: "Display Section",
-                      render: (product) =>
-                        product.displaySection === "Home" ? "Home" : displaySectionLabels[product.displaySection],
-                    },
-                    {
-                      key: "position",
-                      title: "Position",
-                      render: (product) => product.position,
-                    },
-                    {
-                      key: "tags",
-                      title: "Tags",
-                      render: (product) =>
-                        product.tags?.length
-                          ? product.tags.map((tag) => productTagLabels[tag]).join(", ")
-                          : "None",
-                    },
-                    {
-                      key: "shops",
-                      title: "Fulfillment Shops",
-                      render: (product) =>
-                        product.shopInventories?.length
-                          ? product.shopInventories.map((inventory) => `${inventory.shopName} (${inventory.stockQuantity})`).join(", ")
-                          : "Primary shop only",
+                      key: "placement",
+                      title: "Placement & Tags",
+                      render: (product) => (
+                        <div className="space-y-1">
+                          <p className="text-xs font-semibold text-ink whitespace-nowrap">
+                            {product.displaySection === "Home" ? "Home" : displaySectionLabels[product.displaySection]} · #{product.position}
+                          </p>
+                          <div className="flex flex-wrap gap-1">
+                            {product.tags?.map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
+                              >
+                                {productTagLabels[tag]}
+                              </span>
+                            ))}
+                            {product.isSample ? (
+                              <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-semibold text-purple-700">
+                                Sample
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                      ),
                     },
                     {
                       key: "quantity",
-                      title: "Quantity",
+                      title: "Stock",
                       render: (product) =>
                         quickEditId === product.id && quickDraft ? (
                           <input
@@ -334,12 +358,27 @@ export function AdminProductsPage(): JSX.Element {
                             className="input w-20 py-1 text-xs"
                           />
                         ) : (
-                          product.quantity
+                          <div className="space-y-1">
+                            <span
+                              className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                                product.quantity < 20
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-emerald-50 text-emerald-700"
+                              }`}
+                            >
+                              {product.quantity} in stock
+                            </span>
+                            {product.shopInventories?.length ? (
+                              <p className="text-[11px] text-slate-500">
+                                {product.shopInventories.map((i) => `${i.shopName} (${i.stockQuantity})`).join(", ")}
+                              </p>
+                            ) : null}
+                          </div>
                         ),
                     },
                     {
                       key: "price",
-                      title: "Price / Discount",
+                      title: "Price",
                       render: (product) =>
                         quickEditId === product.id && quickDraft ? (
                           <div className="flex gap-1.5">
@@ -366,39 +405,27 @@ export function AdminProductsPage(): JSX.Element {
                             />
                           </div>
                         ) : (
-                          `${formatInr(product.price)}${product.discount ? ` (-${product.discount}%)` : ""}`
+                          <div className="whitespace-nowrap">
+                            <p className="font-bold text-ink">{formatInr(product.price)}</p>
+                            {product.discount ? (
+                              <span className="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                {product.discount}% OFF
+                              </span>
+                            ) : null}
+                          </div>
                         ),
-                    },
-                    {
-                      key: "weight",
-                      title: "Pack",
-                      render: (product) =>
-                        quickEditId === product.id && quickDraft ? (
-                          <input
-                            value={quickDraft.weight}
-                            onChange={(e) => setQuickDraft({ ...quickDraft, weight: e.target.value })}
-                            className="input w-24 py-1 text-xs"
-                          />
-                        ) : (
-                          `${product.weight} • ${product.packetCount}`
-                        ),
-                    },
-                    {
-                      key: "sample",
-                      title: "Sample",
-                      render: (product) => (product.isSample ? "Yes" : "No"),
                     },
                     {
                       key: "actions",
                       title: "Actions",
                       render: (product) =>
                         quickEditId === product.id ? (
-                          <div className="flex gap-2">
+                          <div className="flex items-center gap-1.5 whitespace-nowrap">
                             <button
                               type="button"
                               disabled={savingQuick}
                               onClick={() => void saveQuickEdit(product)}
-                              className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
                             >
                               {savingQuick ? "Saving…" : "Save"}
                             </button>
@@ -408,17 +435,17 @@ export function AdminProductsPage(): JSX.Element {
                                 setQuickEditId(null);
                                 setQuickDraft(null);
                               }}
-                              className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-muted"
+                              className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-muted hover:bg-gray-50"
                             >
                               Cancel
                             </button>
                           </div>
                         ) : (
-                          <div className="flex gap-2">
+                          <div className="flex items-center gap-1.5 whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => startQuickEdit(product)}
-                              className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800"
+                              className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
                             >
                               Quick Edit
                             </button>
@@ -427,7 +454,7 @@ export function AdminProductsPage(): JSX.Element {
                                 setEditingProduct(product);
                                 setOpen(true);
                               }}
-                              className="rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700"
+                              className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100"
                             >
                               Full Edit
                             </button>
@@ -435,7 +462,7 @@ export function AdminProductsPage(): JSX.Element {
                               onClick={() => {
                                 void deleteProduct(product.id);
                               }}
-                              className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600"
+                              className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-100"
                             >
                               Delete
                             </button>
