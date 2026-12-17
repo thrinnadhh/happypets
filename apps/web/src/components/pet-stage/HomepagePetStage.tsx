@@ -63,7 +63,6 @@ const ARRIVAL_DELAYS: Record<string, number> = {
 
 const TOSSED_TREATS = [
   { id: "dog-bone", emoji: "🦴", targetX: 68, peakY: 22, targetY: 44, duration: 0.42 },
-  { id: "cat-fish", emoji: "🐟", targetX: 11, peakY: 44, targetY: 74, duration: 0.46 },
   { id: "bird-seed", emoji: "🌻", targetX: 84, peakY: 12, targetY: 22, duration: 0.48 },
   { id: "corgi-bone", emoji: "🦴", targetX: 88, peakY: 40, targetY: 76, duration: 0.52 },
 ];
@@ -170,19 +169,6 @@ export function HeroPetOverlay({
     return () => window.removeEventListener("mousemove", handleMouseMove);
   }, [effectivelyPaused, reducedMotion]);
 
-  const togglePause = (): void => {
-    setUserPaused((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(PETS_PAUSED_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage quota errors
-      }
-      window.dispatchEvent(new CustomEvent("happypets:pets-pause", { detail: next }));
-      return next;
-    });
-  };
-
   const heroPets = PET_MANIFEST.filter((p) => p.zone.startsWith("hero-"));
 
   const handleTreatPhase = useCallback(
@@ -262,22 +248,14 @@ export function HeroPetOverlay({
         </div>
       ))}
 
-      {/* Subtle Toss-a-Treat & Pause/Play controls in bottom-center/top-right open space */}
-      <div className="pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/70 bg-white/85 px-2.5 py-1 shadow-soft backdrop-blur-md">
+      {/* Subtle Toss-a-Treat control in bottom-center open space */}
+      <div className="pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center rounded-full border border-white/70 bg-white/85 px-1.5 py-1 shadow-soft backdrop-blur-md">
         <button
           type="button"
           onClick={handleTossClick}
-          className="rounded-full bg-brand-gradient px-3 py-1 text-[11px] font-bold text-ink transition hover:opacity-90 active:scale-95"
+          className="rounded-full bg-brand-gradient px-3.5 py-1 text-[11px] font-bold text-ink transition hover:opacity-90 active:scale-95"
         >
           Toss a Treat 🦴
-        </button>
-        <button
-          type="button"
-          onClick={togglePause}
-          className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-muted transition hover:bg-gray-100 hover:text-ink"
-          aria-pressed={userPaused}
-        >
-          {userPaused ? "▶ Play Pets" : "⏸ Pause Pets"}
         </button>
       </div>
     </div>
