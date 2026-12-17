@@ -32,10 +32,9 @@ export function createRedisClient(env: Env): Redis | null {
   }
 
   return new Redis({
-    url,
-    token,
+    url: url.replace(/^["']|["']$/g, "").replace(/\/+$/, ""),
+    token: token.replace(/^["']|["']$/g, ""),
     retry: false,
-    signal: () => AbortSignal.timeout(1500),
   });
 }
 
