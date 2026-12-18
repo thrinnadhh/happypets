@@ -1,6 +1,7 @@
 import { invalidateCatalogCacheApi } from "@/lib/mediaApi";
 import { supabase } from "@/lib/supabase";
 import type {
+  CareDocument,
   Company,
   FeedingGuideline,
   PetHealthGuide,
@@ -41,6 +42,7 @@ export interface CareHubResponse {
   petType: PetSpecies | null;
   feedingGuidelines: FeedingGuideline[];
   healthGuides: PetHealthGuide[];
+  careDocuments?: CareDocument[];
 }
 
 export interface AdminPetProfilesOverview {
@@ -454,4 +456,156 @@ export async function adminFetchPetProfilesOverview(
     throw new Error(data.error || `Failed to load pet profiles (${res.status})`);
   }
   return data;
+}
+
+// ---------------------------------------------------------------------------
+// WhatsApp OTP-Gated Care Documents (PDF Upload & Written Guides)
+// ---------------------------------------------------------------------------
+
+export async function sendCareDocWhatsAppOtp(phone: string): Promise<{ sent: boolean; message?: string }> {
+  const res = await fetch("/api/auth/send-whatsapp-otp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    sent?: boolean;
+    error?: string;
+    message?: string;
+  };
+  if (!res.ok || !data.sent) {
+    throw new Error(data.error || data.message || "Could not send WhatsApp OTP.");
+  }
+  return { sent: true, message: data.message };
+}
+
+export async function verifyCareDocWhatsAppOtp(
+  phone: string,
+  otp: string,
+): Promise<{ verified: boolean; phone: string; uploadProofToken: string }> {
+  const res = await fetch("/api/auth/verify-whatsapp-otp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone, otp }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    verified?: boolean;
+    phone?: string;
+    uploadProofToken?: string;
+    error?: string;
+  };
+  if (!res.ok || !data.verified || !data.uploadProofToken) {
+    throw new Error(data.error || "Invalid or expired OTP code.");
+  }
+  return {
+    verified: true,
+    phone: data.phone ?? phone,
+    uploadProofToken: data.uploadProofToken,
+  };
+}
+
+export async function submitCareDocument(
+  payload: {
+    title: string;
+    doc_type: "pdf" | "written";
+    category: CareDocument["category"];
+    pet_types: PetSpecies[];
+    summary: string;
+    body_content: string;
+    author_name: string;
+    whatsapp_phone: string;
+    upload_proof_token: string;
+    accepted_privacy_policy: boolean;
+    accepted_responsibility: boolean;
+    file?: File | null;
+  },
+  accessToken?: string | null,
+): Promise<{ id: string; status: string; pdf_url: string | null }> {
+  const headers: Record<string, string> = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  let res: Response;
+  if (payload.doc_type === "pdf" && payload.file) {
+    const form = new FormData();
+    form.append("title", payload.title);
+    form.append("doc_type", "pdf");
+    form.append("category", payload.category);
+    form.append("pet_types", JSON.stringify(payload.pet_types));
+    form.append("summary", payload.summary);
+    form.append("body_content", payload.body_content);
+    form.append("author_name", payload.author_name);
+    form.append("whatsapp_phone", payload.whatsapp_phone);
+    form.append("upload_proof_token", payload.upload_proof_token);
+    form.append("accepted_privacy_policy", String(payload.accepted_privacy_policy));
+    form.append("accepted_responsibility", String(payload.accepted_responsibility));
+    form.append("file", payload.file);
+    res = await fetch("/api/care-documents/submit", { method: "POST", headers, body: form });
+  } else {
+    headers["Content-Type"] = "application/json";
+    res = await fetch("/api/care-documents/submit", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        title: payload.title,
+        doc_type: "written",
+        category: payload.category,
+        pet_types: payload.pet_types,
+        summary: payload.summary,
+        body_content: payload.body_content,
+        author_name: payload.author_name,
+        whatsapp_phone: payload.whatsapp_phone,
+        upload_proof_token: payload.upload_proof_token,
+        accepted_privacy_policy: payload.accepted_privacy_policy,
+        accepted_responsibility: payload.accepted_responsibility,
+      }),
+    });
+  }
+
+  const data = (await res.json().catch(() => ({}))) as {
+    document?: { id: string; status: string; pdf_url: string | null };
+    error?: string;
+  };
+  if (!res.ok || !data.document) {
+    throw new Error(data.error || `Submission failed (${res.status}).`);
+  }
+  return data.document;
+}
+
+export async function adminFetchCareDocuments(accessToken: string): Promise<CareDocument[]> {
+  const res = await fetch("/api/admin/care-documents", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const data = (await res.json().catch(() => ({}))) as { documents?: CareDocument[]; error?: string };
+  if (!res.ok) throw new Error(data.error || "Failed to load care documents.");
+  return data.documents ?? [];
+}
+
+export async function adminUpdateCareDocument(
+  accessToken: string,
+  id: string,
+  patch: { status?: "pending_review" | "published" | "rejected"; admin_notes?: string },
+): Promise<void> {
+  const res = await fetch(`/api/admin/care-documents/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error || "Failed to update care document.");
+  }
+}
+
+export async function adminDeleteCareDocument(accessToken: string, id: string): Promise<void> {
+  const res = await fetch(`/api/admin/care-documents/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error || "Failed to delete care document.");
+  }
 }

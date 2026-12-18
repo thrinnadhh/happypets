@@ -1,7 +1,8 @@
 import { ApiError, jsonResponse, requireAdminUser } from "./auth";
 import { claimWebhookEvent, computeCashfreeSignature, getCashfreeConfig } from "./cashfree";
-import { getSupabaseAnonKey, getSupabaseUrl, type Env } from "./env";
-import { checkRateLimit } from "./redis";
+import { getR2PublicBaseUrl, getSupabaseAnonKey, getSupabaseUrl, type Env } from "./env";
+import { isPdfMagicBytes, MAX_PDF_SIZE_BYTES } from "./media";
+import { checkRateLimit, invalidateCatalogCache } from "./redis";
 import { timingSafeEqual } from "./security";
 import {
   generateSixDigitOtp,
@@ -269,7 +270,264 @@ export async function handleVerifyWhatsAppOtp(request: Request, env: Env): Promi
     body: JSON.stringify({ consumed: true }),
   });
 
-  return jsonResponse({ verified: true, phone: phoneDigits });
+  const proofExp = Math.floor(Date.now() / 1000) + 900; // 15 minutes
+  const proofSig = await hashOtp(phoneDigits, `care_doc_upload:${proofExp}`, secret);
+  const uploadProofToken = `${phoneDigits}.${proofExp}.${proofSig}`;
+
+  return jsonResponse({
+    verified: true,
+    phone: phoneDigits,
+    uploadProofToken,
+    expiresInSeconds: 900,
+  });
+}
+
+const CARE_DOC_CONSENT_VERSION = "v1.0";
+const CARE_DOC_CONSENT_STATEMENT =
+  "I accept the Privacy Policy and confirm this PDF/guide is my own original content or I have permission to share it. I take full responsibility for its accuracy and legality.";
+
+async function verifyCareDocProofToken(
+  token: string,
+  phoneDigits: string,
+  secret: string,
+): Promise<boolean> {
+  const parts = token.trim().split(".");
+  if (parts.length !== 3) return false;
+  const [tokenPhone, expStr, sig] = parts;
+  if (!tokenPhone || tokenPhone !== phoneDigits) return false;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false;
+  const expected = await hashOtp(phoneDigits, `care_doc_upload:${exp}`, secret);
+  return timingSafeEqual(sig, expected);
+}
+
+export async function handleSubmitCareDocument(request: Request, env: Env): Promise<Response> {
+  const secret = env.OTP_HMAC_SECRET?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const serviceKey = requireServiceKey(env);
+  if (!secret) {
+    throw new ApiError(503, "OTP verification secret is not configured.");
+  }
+
+  const contentType = (request.headers.get("Content-Type") ?? "").toLowerCase();
+  let title = "";
+  let docType: "pdf" | "written" = "written";
+  let category = "general";
+  let petTypes: string[] = ["dog"];
+  let summary = "";
+  let bodyContent = "";
+  let authorName = "";
+  let rawPhone = "";
+  let uploadProofToken = "";
+  let acceptedPrivacyPolicy = false;
+  let acceptedResponsibility = false;
+  let pdfFile: File | null = null;
+
+  const parseBool = (val: unknown): boolean =>
+    val === true || val === "true" || val === "1" || val === "on";
+
+  if (contentType.includes("multipart/form-data")) {
+    const form = await request.formData();
+    title = String(form.get("title") ?? "").trim();
+    docType = String(form.get("doc_type") ?? "pdf").trim() === "pdf" ? "pdf" : "written";
+    category = String(form.get("category") ?? "general").trim();
+    try {
+      const parsedPets = JSON.parse(String(form.get("pet_types") ?? '["dog"]'));
+      if (Array.isArray(parsedPets) && parsedPets.length) {
+        petTypes = parsedPets.filter((p): p is string => typeof p === "string");
+      }
+    } catch {
+      petTypes = String(form.get("pet_types") ?? "dog")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    summary = String(form.get("summary") ?? "").trim();
+    bodyContent = String(form.get("body_content") ?? "").trim();
+    authorName = String(form.get("author_name") ?? "").trim();
+    rawPhone = String(form.get("whatsapp_phone") ?? "").trim();
+    uploadProofToken = String(form.get("upload_proof_token") ?? "").trim();
+    acceptedPrivacyPolicy = parseBool(form.get("accepted_privacy_policy"));
+    acceptedResponsibility = parseBool(form.get("accepted_responsibility"));
+    const fileEntry = form.get("file");
+    if (fileEntry instanceof File && fileEntry.size > 0) pdfFile = fileEntry;
+  } else {
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body) throw new ApiError(400, "Invalid request payload.");
+    title = String(body.title ?? "").trim();
+    docType = body.doc_type === "pdf" ? "pdf" : "written";
+    category = String(body.category ?? "general").trim();
+    if (Array.isArray(body.pet_types) && body.pet_types.length) {
+      petTypes = body.pet_types.filter((p): p is string => typeof p === "string");
+    }
+    summary = String(body.summary ?? "").trim();
+    bodyContent = String(body.body_content ?? "").trim();
+    authorName = String(body.author_name ?? "").trim();
+    rawPhone = String(body.whatsapp_phone ?? "").trim();
+    uploadProofToken = String(body.upload_proof_token ?? "").trim();
+    acceptedPrivacyPolicy = parseBool(body.accepted_privacy_policy);
+    acceptedResponsibility = parseBool(body.accepted_responsibility);
+  }
+
+  if (!acceptedPrivacyPolicy || !acceptedResponsibility) {
+    throw new ApiError(
+      400,
+      "You must accept the Privacy Policy and confirm responsibility for this content before uploading.",
+    );
+  }
+
+  let phoneDigits: string;
+  try {
+    phoneDigits = normalizeWhatsAppPhone(rawPhone);
+  } catch (err) {
+    throw new ApiError(400, err instanceof Error ? err.message : "Valid WhatsApp number is required.");
+  }
+
+  const validProof = await verifyCareDocProofToken(uploadProofToken, phoneDigits, secret);
+  if (!validProof) {
+    throw new ApiError(
+      403,
+      "WhatsApp OTP verification is required (or expired). Please verify a fresh OTP code before submitting.",
+    );
+  }
+
+  const rate = await checkRateLimit(env, "care-doc-submit", phoneDigits, 10, 300);
+  if (!rate.allowed) {
+    throw new ApiError(429, "Too many submissions. Please wait a few minutes.", {
+      "Retry-After": String(rate.retryAfterSeconds),
+    });
+  }
+
+  if (!title || title.length < 3) {
+    throw new ApiError(400, "Please enter a clear title (at least 3 characters).");
+  }
+  if (!authorName || authorName.length < 2) {
+    throw new ApiError(400, "Please enter your name or clinic name.");
+  }
+
+  const allowedCategories = new Set([
+    "feeding",
+    "fever",
+    "ticks_fleas",
+    "digestive",
+    "skin_coat",
+    "ears_eyes",
+    "dehydration",
+    "general",
+  ]);
+  const safeCategory = allowedCategories.has(category) ? category : "general";
+
+  const allowedPets = new Set(["dog", "cat", "bird", "rabbit", "hamster"]);
+  const safePetTypes = petTypes.map((p) => p.toLowerCase()).filter((p) => allowedPets.has(p));
+  if (!safePetTypes.length) safePetTypes.push("dog");
+
+  // Optionally detect if caller is an approved admin (auto-publish) or regular user (pending_review)
+  let submitterUserId: string | null = null;
+  let initialStatus: "pending_review" | "published" = "pending_review";
+  if (request.headers.get("Authorization")?.startsWith("Bearer ")) {
+    try {
+      const admin = await requireAdminUser(request, env);
+      submitterUserId = admin.id;
+      initialStatus = "published";
+    } catch {
+      submitterUserId = null;
+      initialStatus = "pending_review";
+    }
+  }
+
+  let pdfUrl: string | null = null;
+  let pdfKey: string | null = null;
+  let pdfSizeBytes: number | null = null;
+
+  if (docType === "pdf") {
+    if (!pdfFile) {
+      throw new ApiError(400, "Please attach a PDF file.");
+    }
+    if (pdfFile.size > MAX_PDF_SIZE_BYTES) {
+      throw new ApiError(413, "PDF exceeds the 10 MB maximum upload size.");
+    }
+    const arrayBuffer = await pdfFile.arrayBuffer();
+    if (arrayBuffer.byteLength > MAX_PDF_SIZE_BYTES) {
+      throw new ApiError(413, "PDF exceeds the 10 MB maximum upload size.");
+    }
+    const bytes = new Uint8Array(arrayBuffer);
+    if (!isPdfMagicBytes(bytes)) {
+      throw new ApiError(400, "Invalid file format. Only real PDF documents (.pdf) are allowed.");
+    }
+    if (!env.MEDIA_BUCKET) {
+      throw new ApiError(500, "R2 MEDIA_BUCKET binding is not configured.");
+    }
+
+    const now = new Date();
+    const yyyy = String(now.getUTCFullYear());
+    const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
+    pdfKey = `documents/${yyyy}/${mm}/${crypto.randomUUID()}.pdf`;
+    await env.MEDIA_BUCKET.put(pdfKey, bytes, {
+      httpMetadata: {
+        contentType: "application/pdf",
+        cacheControl: "public, max-age=31536000, immutable",
+      },
+    });
+    pdfUrl = `${getR2PublicBaseUrl(env)}/${pdfKey}`;
+    pdfSizeBytes = bytes.byteLength;
+  } else {
+    if (bodyContent.length < 20) {
+      throw new ApiError(400, "Please write at least 20 characters for your guide.");
+    }
+  }
+
+  const supabaseUrl = getSupabaseUrl(env);
+  const insertRes = await fetch(`${supabaseUrl}/rest/v1/care_documents`, {
+    method: "POST",
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({
+      title,
+      doc_type: docType,
+      category: safeCategory,
+      pet_types: safePetTypes,
+      summary: summary || null,
+      body_content: docType === "written" ? bodyContent : bodyContent || null,
+      pdf_url: pdfUrl,
+      pdf_key: pdfKey,
+      pdf_size_bytes: pdfSizeBytes,
+      author_name: authorName,
+      user_id: submitterUserId,
+      verified_whatsapp_phone: phoneDigits,
+      otp_verified_at: new Date().toISOString(),
+      accepted_privacy_policy: true,
+      accepted_responsibility: true,
+      consent_version: CARE_DOC_CONSENT_VERSION,
+      consent_statement: CARE_DOC_CONSENT_STATEMENT,
+      status: initialStatus,
+    }),
+  });
+
+  if (!insertRes.ok) {
+    if (pdfKey && env.MEDIA_BUCKET) {
+      await env.MEDIA_BUCKET.delete(pdfKey).catch(() => undefined);
+    }
+    const errText = await insertRes.text().catch(() => "");
+    throw new ApiError(500, `Failed to save care document: ${errText || insertRes.statusText}`);
+  }
+
+  const createdRows = (await insertRes.json()) as Array<{
+    id: string;
+    title: string;
+    doc_type: string;
+    pdf_url: string | null;
+    status: string;
+    created_at: string;
+  }>;
+
+  if (initialStatus === "published") {
+    await invalidateCatalogCache(env, { includeCareHub: true });
+  }
+
+  return jsonResponse({ document: createdRows[0] ?? null }, 201);
 }
 
 export async function handleNotifyOrderWhatsApp(request: Request, env: Env): Promise<Response> {

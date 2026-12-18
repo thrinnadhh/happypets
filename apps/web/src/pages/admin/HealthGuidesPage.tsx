@@ -4,14 +4,18 @@ import { PageTransition } from "@/components/common/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useAuth } from "@/contexts/AuthContext";
 import {
+  adminDeleteCareDocument,
   adminDeleteHealthGuide,
+  adminFetchCareDocuments,
   adminFetchHealthGuides,
   adminSaveHealthGuide,
+  adminUpdateCareDocument,
 } from "@/lib/careHub";
 import { adminLinks } from "@/pages/admin/navigation";
 import {
   HEALTH_CONCERN_OPTIONS,
   PET_SPECIES_OPTIONS,
+  type CareDocument,
   type HealthGuideSymptom,
   type PetHealthGuide,
   type PetSpecies,
@@ -20,6 +24,7 @@ import {
 export function AdminHealthGuidesPage(): JSX.Element {
   const { token } = useAuth();
   const [guides, setGuides] = useState<PetHealthGuide[]>([]);
+  const [careDocs, setCareDocs] = useState<CareDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
@@ -38,13 +43,18 @@ export function AdminHealthGuidesPage(): JSX.Element {
 
   const load = async (): Promise<void> => {
     setLoading(true);
-    setGuides(await adminFetchHealthGuides());
+    const [g, docs] = await Promise.all([
+      adminFetchHealthGuides(),
+      token ? adminFetchCareDocuments(token).catch(() => []) : Promise.resolve([]),
+    ]);
+    setGuides(g);
+    setCareDocs(docs);
     setLoading(false);
   };
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [token]);
 
   const openEdit = (g?: PetHealthGuide): void => {
     setEditingId(g?.id);
@@ -104,28 +114,109 @@ export function AdminHealthGuidesPage(): JSX.Element {
           {loading ? (
             <Loader label="Loading health guides…" />
           ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {guides.map((g) => (
-                <div key={g.id} className="card p-4 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-extrabold text-ink">{g.title}</p>
-                      <p className="text-[11px] text-muted">
-                        Rank #{g.priority_rank} · {g.category} · {(g.pet_types ?? []).join(", ")}
-                      </p>
+            <>
+              <div className="grid gap-3 md:grid-cols-2">
+                {guides.map((g) => (
+                  <div key={g.id} className="card p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-extrabold text-ink">{g.title}</p>
+                        <p className="text-[11px] text-muted">
+                          Rank #{g.priority_rank} · {g.category} · {(g.pet_types ?? []).join(", ")}
+                        </p>
+                      </div>
+                      <div className="flex gap-1.5 shrink-0">
+                        <button type="button" onClick={() => openEdit(g)} className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-800">Edit</button>
+                        <button type="button" onClick={() => token && void adminDeleteHealthGuide(token, g.id).then(load)} className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-bold text-rose-700">Delete</button>
+                      </div>
                     </div>
-                    <div className="flex gap-1.5 shrink-0">
-                      <button type="button" onClick={() => openEdit(g)} className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-800">Edit</button>
-                      <button type="button" onClick={() => token && void adminDeleteHealthGuide(token, g.id).then(load)} className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-bold text-rose-700">Delete</button>
-                    </div>
+                    <p className="line-clamp-2 text-xs text-muted">{g.normal_baseline}</p>
+                    <p className="text-[11px] font-semibold text-ink">
+                      {g.how_to_check_steps?.length ?? 0} check steps · {g.symptom_checklist?.length ?? 0} symptoms ({(g.symptom_checklist ?? []).filter((s) => s.is_red_flag).length} red flags)
+                    </p>
                   </div>
-                  <p className="line-clamp-2 text-xs text-muted">{g.normal_baseline}</p>
-                  <p className="text-[11px] font-semibold text-ink">
-                    {g.how_to_check_steps?.length ?? 0} check steps · {g.symptom_checklist?.length ?? 0} symptoms ({(g.symptom_checklist ?? []).filter((s) => s.is_red_flag).length} red flags)
+                ))}
+              </div>
+
+              {/* Submitted Care PDFs & Written Guides Moderation */}
+              <div className="card p-4 space-y-3">
+                <div>
+                  <h2 className="text-base font-extrabold text-ink">
+                    📄 Submitted Care PDFs &amp; Written Guides ({careDocs.length})
+                  </h2>
+                  <p className="text-xs text-muted">
+                    Every submission below passed WhatsApp OTP verification and accepted the Privacy Policy &amp; Responsibility declaration.
                   </p>
                 </div>
-              ))}
-            </div>
+                {careDocs.length === 0 ? (
+                  <p className="text-xs text-muted">No care PDFs or written guides submitted yet.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {careDocs.map((doc) => (
+                      <div key={doc.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50/70 p-3">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full bg-white border border-gray-200 px-2 py-0.5 text-[10px] font-bold uppercase text-ink">
+                              {doc.doc_type}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                                doc.status === "published"
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : doc.status === "rejected"
+                                    ? "bg-rose-100 text-rose-800"
+                                    : "bg-amber-100 text-amber-900"
+                              }`}
+                            >
+                              {doc.status}
+                            </span>
+                            <span className="text-[11px] font-bold text-emerald-700">
+                              ✓ WhatsApp: {doc.verified_whatsapp_phone || "—"}
+                            </span>
+                          </div>
+                          <p className="text-sm font-extrabold text-ink">{doc.title}</p>
+                          <p className="text-[11px] text-muted">
+                            Author: {doc.author_name} · Consent {doc.consent_version || "v1.0"} accepted
+                          </p>
+                          {doc.doc_type === "pdf" && doc.pdf_url && (
+                            <a href={doc.pdf_url} target="_blank" rel="noreferrer" className="text-xs font-bold text-brand-700 hover:underline">
+                              Inspect PDF in R2 ↗
+                            </a>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 flex-wrap gap-1.5">
+                          {doc.status !== "published" && (
+                            <button
+                              type="button"
+                              onClick={() => token && void adminUpdateCareDocument(token, doc.id, { status: "published" }).then(load)}
+                              className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white"
+                            >
+                              Publish
+                            </button>
+                          )}
+                          {doc.status !== "rejected" && (
+                            <button
+                              type="button"
+                              onClick={() => token && void adminUpdateCareDocument(token, doc.id, { status: "rejected" }).then(load)}
+                              className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900"
+                            >
+                              Reject
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => token && void adminDeleteCareDocument(token, doc.id).then(load)}
+                            className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-bold text-rose-700"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
           )}
 
           {showForm && (

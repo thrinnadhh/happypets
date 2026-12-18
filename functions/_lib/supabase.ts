@@ -338,27 +338,50 @@ export async function fetchPublicCareHubPayload(
   petType: string | null;
   feedingGuidelines: unknown[];
   healthGuides: unknown[];
+  careDocuments: unknown[];
 }> {
   const feedingQuery = petType
     ? `feeding_guidelines?select=${encodeURIComponent(FEEDING_GUIDELINE_SELECT)}&is_active=eq.true&pet_type=eq.${encodeURIComponent(petType)}&order=priority_rank.asc,min_weight_kg.asc`
     : `feeding_guidelines?select=${encodeURIComponent(FEEDING_GUIDELINE_SELECT)}&is_active=eq.true&order=pet_type.asc,priority_rank.asc,min_weight_kg.asc`;
 
-  const [feedingGuidelines, allHealthGuides] = await Promise.all([
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const careDocsPromise: Promise<Array<{ pet_types?: string[] }>> = serviceKey
+    ? fetch(
+        `${getSupabaseUrl(env)}/rest/v1/care_documents?select=id,title,doc_type,category,pet_types,summary,body_content,pdf_url,pdf_size_bytes,author_name,created_at&status=eq.published&order=created_at.desc&limit=50`,
+        {
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+          },
+        },
+      )
+        .then((r) => (r.ok ? r.json() : []))
+        .then((d) => (Array.isArray(d) ? d : []))
+        .catch(() => [])
+    : Promise.resolve([]);
+
+  const [feedingGuidelines, allHealthGuides, allCareDocs] = await Promise.all([
     fetchSupabasePublicRest<unknown[]>(env, feedingQuery),
     fetchSupabasePublicRest<Array<{ pet_types?: string[] }>>(
       env,
       `pet_health_guides?select=${encodeURIComponent(HEALTH_GUIDE_SELECT)}&is_active=eq.true&order=priority_rank.asc,title.asc`,
     ),
+    careDocsPromise,
   ]);
 
   const healthGuides = petType
     ? allHealthGuides.filter((g) => (g.pet_types ?? []).includes(petType))
     : allHealthGuides;
 
+  const careDocuments = petType
+    ? allCareDocs.filter((d) => (d.pet_types ?? []).includes(petType))
+    : allCareDocs;
+
   return {
     petType,
     feedingGuidelines,
     healthGuides,
+    careDocuments,
   };
 }
 

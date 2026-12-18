@@ -6,9 +6,23 @@ export const ALLOWED_MEDIA_FOLDERS = new Set([
   "pets",
   "mascots",
   "companies",
+  "documents",
 ]);
 
 export const MAX_MEDIA_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_PDF_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+export function isPdfMagicBytes(bytes: Uint8Array): boolean {
+  // '%PDF-' = 0x25 0x50 0x44 0x46 0x2D
+  return (
+    bytes.length >= 5 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  );
+}
 
 export type AllowedImageMime = "image/webp" | "image/jpeg" | "image/png" | "image/avif";
 

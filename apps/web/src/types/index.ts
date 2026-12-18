@@ -341,3 +341,34 @@ export type PetHealthGuide = {
   is_active: boolean;
   updated_at?: string;
 };
+
+export type CareDocument = {
+  id: string;
+  title: string;
+  doc_type: "pdf" | "written";
+  category:
+    | "feeding"
+    | "fever"
+    | "ticks_fleas"
+    | "digestive"
+    | "skin_coat"
+    | "ears_eyes"
+    | "dehydration"
+    | "general";
+  pet_types: PetSpecies[];
+  summary: string | null;
+  body_content: string | null;
+  pdf_url: string | null;
+  pdf_key?: string | null;
+  pdf_size_bytes: number | null;
+  author_name: string;
+  verified_whatsapp_phone?: string;
+  otp_verified_at?: string;
+  accepted_privacy_policy?: boolean;
+  accepted_responsibility?: boolean;
+  consent_version?: string;
+  consent_statement?: string;
+  status?: "pending_review" | "published" | "rejected";
+  admin_notes?: string | null;
+  created_at: string;
+};

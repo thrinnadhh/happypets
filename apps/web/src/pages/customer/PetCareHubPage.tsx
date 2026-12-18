@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { CareDocumentsPanel } from "@/components/care/CareDocumentsPanel";
 import { FeedingGuidePanel } from "@/components/care/FeedingGuidePanel";
 import { PetHealthChecker } from "@/components/care/PetHealthChecker";
 import { PageTransition } from "@/components/common/PageTransition";
@@ -9,7 +10,7 @@ import { PET_SPECIES_OPTIONS } from "@/types";
 
 export function PetCareHubPage(): JSX.Element {
   const { activePet, openDrawer } = usePetProfile();
-  const [tab, setTab] = useState<"feeding" | "health">("feeding");
+  const [tab, setTab] = useState<"feeding" | "health" | "docs">("feeding");
   const species = activePet ? PET_SPECIES_OPTIONS.find((s) => s.value === activePet.pet_type) : null;
 
   return (
@@ -64,9 +65,24 @@ export function PetCareHubPage(): JSX.Element {
           >
             🩺 Fever, Ticks &amp; Health Check
           </button>
+          <button
+            type="button"
+            onClick={() => setTab("docs")}
+            className={`rounded-lg px-4 py-2 text-xs font-extrabold transition sm:text-sm ${
+              tab === "docs" ? "bg-brand-gradient text-ink shadow-glow-sm" : "text-muted hover:text-ink"
+            }`}
+          >
+            📄 PDFs &amp; Write Guide
+          </button>
         </div>
 
-        {tab === "feeding" ? <FeedingGuidePanel /> : <PetHealthChecker />}
+        {tab === "feeding" ? (
+          <FeedingGuidePanel />
+        ) : tab === "health" ? (
+          <PetHealthChecker />
+        ) : (
+          <CareDocumentsPanel />
+        )}
       </main>
     </PageTransition>
   );

@@ -11,6 +11,7 @@ import {
   handleRecordAnalyticsEvent,
   handleSendWhatsAppOtp,
   handleStorageStats,
+  handleSubmitCareDocument,
   handleVerifyWhatsAppOtp,
 } from "../functions/_lib/handlers";
 import {
@@ -249,6 +250,79 @@ export default {
 
           if (pathname === "/api/analytics/event" && request.method === "POST") {
             return await handleRecordAnalyticsEvent(request, env);
+          }
+
+          if (pathname === "/api/care-documents/submit" && request.method === "POST") {
+            const res = await handleSubmitCareDocument(request, env);
+            if (res.status === 201) {
+              await purgeEdgeCatalogCache(url.origin);
+            }
+            return res;
+          }
+
+          if (pathname === "/api/admin/care-documents" && request.method === "GET") {
+            const admin = await requireAdminUser(request, env);
+            const docs = await adminSupabaseRequest<unknown[]>(
+              env,
+              admin.accessToken,
+              "care_documents?select=*&order=created_at.desc&limit=200",
+            );
+            return jsonResponse({ documents: docs });
+          }
+
+          if (pathname.startsWith("/api/admin/care-documents/") && request.method === "PUT") {
+            const admin = await requireAdminUser(request, env);
+            const id = decodeURIComponent(pathname.slice("/api/admin/care-documents/".length)).trim();
+            if (!id || id.includes("/")) throw new ApiError(400, "Invalid document id.");
+            const body = (await request.json().catch(() => null)) as {
+              status?: "pending_review" | "published" | "rejected";
+              admin_notes?: string;
+            } | null;
+            if (!body) throw new ApiError(400, "Invalid JSON payload.");
+            const patch: Record<string, unknown> = {};
+            if (body.status && ["pending_review", "published", "rejected"].includes(body.status)) {
+              patch.status = body.status;
+            }
+            if (typeof body.admin_notes === "string") {
+              patch.admin_notes = body.admin_notes.trim() || null;
+            }
+            const updated = await adminSupabaseRequest<unknown[]>(
+              env,
+              admin.accessToken,
+              `care_documents?id=eq.${encodeURIComponent(id)}`,
+              {
+                method: "PATCH",
+                headers: { Prefer: "return=representation" },
+                body: JSON.stringify(patch),
+              },
+            );
+            await invalidateCatalogCache(env, { includeCareHub: true });
+            await purgeEdgeCatalogCache(url.origin);
+            return jsonResponse({ document: updated[0] ?? null });
+          }
+
+          if (pathname.startsWith("/api/admin/care-documents/") && request.method === "DELETE") {
+            const admin = await requireAdminUser(request, env);
+            const id = decodeURIComponent(pathname.slice("/api/admin/care-documents/".length)).trim();
+            if (!id || id.includes("/")) throw new ApiError(400, "Invalid document id.");
+            const existing = await adminSupabaseRequest<Array<{ pdf_key?: string | null }>>(
+              env,
+              admin.accessToken,
+              `care_documents?select=id,pdf_key&id=eq.${encodeURIComponent(id)}&limit=1`,
+            );
+            const oldKey = existing[0]?.pdf_key?.trim() || null;
+            await adminSupabaseRequest<void>(
+              env,
+              admin.accessToken,
+              `care_documents?id=eq.${encodeURIComponent(id)}`,
+              { method: "DELETE" },
+            );
+            await invalidateCatalogCache(env, { includeCareHub: true });
+            await purgeEdgeCatalogCache(url.origin);
+            if (oldKey && env.MEDIA_BUCKET) {
+              await env.MEDIA_BUCKET.delete(oldKey).catch(() => undefined);
+            }
+            return jsonResponse({ deleted: true, id });
           }
 
         if (pathname === "/api/catalog/products" && request.method === "GET") {

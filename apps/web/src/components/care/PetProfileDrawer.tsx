@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { CloseIcon } from "@/components/common/Icons";
+import { CareDocumentsPanel } from "@/components/care/CareDocumentsPanel";
 import { FeedingGuidePanel } from "@/components/care/FeedingGuidePanel";
 import { PetHealthChecker } from "@/components/care/PetHealthChecker";
 import { useAuth } from "@/contexts/AuthContext";
@@ -158,8 +159,9 @@ export function PetProfileDrawer(): JSX.Element {
             <div className="flex items-center gap-1.5 border-b border-gray-200 bg-white px-4 py-2 sm:px-5">
               {[
                 { key: "profile" as const, label: "My Pets" },
-                { key: "feeding" as const, label: "Feeding Guide" },
-                { key: "health" as const, label: "Health Check" },
+                { key: "feeding" as const, label: "Feeding" },
+                { key: "health" as const, label: "Health" },
+                { key: "docs" as const, label: "PDFs" },
               ].map((t) => (
                 <button
                   key={t.key}
@@ -428,6 +430,7 @@ export function PetProfileDrawer(): JSX.Element {
 
               {drawerTab === "feeding" && <FeedingGuidePanel compact />}
               {drawerTab === "health" && <PetHealthChecker />}
+              {drawerTab === "docs" && <CareDocumentsPanel />}
             </div>
           </motion.aside>
         </>

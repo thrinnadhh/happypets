@@ -22,8 +22,8 @@ type PetProfileContextValue = {
   loading: boolean;
   browsingAllPets: boolean;
   drawerOpen: boolean;
-  drawerTab: "profile" | "feeding" | "health";
-  openDrawer: (tab?: "profile" | "feeding" | "health") => void;
+  drawerTab: "profile" | "feeding" | "health" | "docs";
+  openDrawer: (tab?: "profile" | "feeding" | "health" | "docs") => void;
   closeDrawer: () => void;
   savePet: (input: PetProfileInput) => Promise<PetProfile>;
   selectPet: (profileId: string) => Promise<void>;
@@ -66,7 +66,7 @@ export function PetProfileProvider({ children }: { children: React.ReactNode }):
   });
   const [personalizedFeed, setPersonalizedFeed] = useState<PersonalizedFeedResponse | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState<"profile" | "feeding" | "health">("profile");
+  const [drawerTab, setDrawerTab] = useState<"profile" | "feeding" | "health" | "docs">("profile");
   const syncedUserRef = useRef<string | null>(null);
 
   const activePet = useMemo(() => {
@@ -247,7 +247,7 @@ export function PetProfileProvider({ children }: { children: React.ReactNode }):
     }
   }, []);
 
-  const openDrawer = useCallback((tab: "profile" | "feeding" | "health" = "profile") => {
+  const openDrawer = useCallback((tab: "profile" | "feeding" | "health" | "docs" = "profile") => {
     setDrawerTab(tab);
     setDrawerOpen(true);
   }, []);
