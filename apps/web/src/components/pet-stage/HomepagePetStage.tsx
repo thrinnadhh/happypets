@@ -309,10 +309,10 @@ export function WalkingPetTreatsStrip(): JSX.Element {
       className="relative overflow-x-clip rounded-2xl border border-[#f2e2cf] bg-gradient-to-r from-[#fdf7ed] via-[#fcecd9] to-[#fdf7ed] px-3 py-3 md:px-6 md:py-4"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-xs font-extrabold uppercase tracking-wider text-[#b84c32]">
-          🐾 Fresh Picks Carried to Your Door
+        <p className="truncate text-[11px] font-extrabold uppercase tracking-wider text-[#b84c32] sm:text-xs">
+          🐾 Fresh Picks Carried to You
         </p>
-        <span className="text-[11px] font-semibold text-[#6e4e3a]">Tap a pack to shop</span>
+        <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-[#6e4e3a]">Tap a pack</span>
       </div>
 
       <div className="flex items-center justify-around gap-3 sm:gap-6">

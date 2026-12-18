@@ -65,11 +65,11 @@ function ProductRail({
       </div>
 
       {products.length ? (
-        <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 no-scrollbar md:mt-4 md:pb-2">
+        <div className="mt-3 flex items-stretch snap-x snap-mandatory gap-3 overflow-x-auto pb-1 no-scrollbar md:mt-4 md:pb-2">
           {products.map((product) => (
             <div
               key={product.id}
-              className="w-[46%] min-w-[158px] max-w-[188px] shrink-0 snap-start md:w-auto md:min-w-[220px] md:max-w-[220px]"
+              className="flex w-[46%] min-w-[158px] max-w-[188px] shrink-0 snap-start md:block md:w-auto md:min-w-[220px] md:max-w-[220px]"
             >
               <ProductCard product={product} />
             </div>
@@ -93,12 +93,12 @@ function CategoryChips(): JSX.Element {
           <Link
             key={cat}
             to={getCategoryPath(cat)}
-            className={`flex min-w-[88px] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl border bg-gradient-to-b p-3 text-center transition active:scale-95 sm:min-w-0 sm:gap-2 sm:p-4 sm:hover:-translate-y-1 sm:hover:shadow-card ${
+            className={`flex w-[98px] shrink-0 snap-start flex-col items-center justify-center gap-1.5 rounded-xl border bg-gradient-to-b p-2.5 text-center transition active:scale-95 sm:w-auto sm:gap-2 sm:p-4 sm:hover:-translate-y-1 sm:hover:shadow-card ${
               categoryColors[cat] ?? "from-gray-100 to-gray-50 border-gray-200"
             }`}
           >
             <span className="text-2xl sm:text-3xl">{categoryEmojis[cat] ?? "🐾"}</span>
-            <p className="line-clamp-2 text-xs font-semibold text-ink">{getCategoryLabel(cat)}</p>
+            <p className="line-clamp-2 text-[11px] font-semibold leading-tight text-ink sm:text-xs">{getCategoryLabel(cat)}</p>
           </Link>
         ))}
       </div>
