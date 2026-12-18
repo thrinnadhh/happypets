@@ -1,4 +1,5 @@
-import { createContext, startTransition, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, startTransition, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   DEFAULT_PRODUCT_POSITION,
   getDefaultDisplaySection,
@@ -65,8 +66,10 @@ function normalizeProduct(product: Product): Product {
 }
 
 export function CatalogProvider({ children }: { children: React.ReactNode }): JSX.Element {
+  const { role } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const refreshedStaffRoleRef = useRef<string | null>(null);
 
   const refreshProducts = async (): Promise<void> => {
     if (!isSupabaseConfigured) return;
@@ -88,6 +91,16 @@ export function CatalogProvider({ children }: { children: React.ReactNode }): JS
 
     void loadProducts();
   }, []);
+
+  useEffect(() => {
+    if (role !== "admin" && role !== "superadmin") {
+      refreshedStaffRoleRef.current = null;
+      return;
+    }
+    if (refreshedStaffRoleRef.current === role) return;
+    refreshedStaffRoleRef.current = role;
+    void refreshProducts();
+  }, [role]);
 
   const createProduct = async (input: ProductInput): Promise<void> => {
     const created = normalizeProduct(await createProductInSupabase(input));

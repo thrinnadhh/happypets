@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import L, { DragEndEvent } from "leaflet";
+import "leaflet/dist/leaflet.css";
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { LatLng, getDefaultIndiaCenter, getDisplayMapTileConfig } from "@/lib/tomtom";
 

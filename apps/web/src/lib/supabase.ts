@@ -1985,9 +1985,14 @@ export async function createGroomingBookingInSupabase(
 
 export async function fetchProductsFromSupabase(): Promise<Product[]> {
   const client = requireSupabaseClient();
-  const profile = await getCurrentProfileRow();
+  const isStaffRoute =
+    typeof window !== "undefined" &&
+    (window.location.pathname.startsWith("/admin") ||
+      window.location.pathname.startsWith("/superadmin"));
+  const profile = isStaffRoute ? await getCurrentProfileRow() : null;
 
   // Route public/customer catalog reads through the Cloudflare + Redis cache-aside API
+  // without blocking initial load on a Supabase Auth/profile round-trip.
   if (!profile || profile.role === "customer") {
     try {
       const res = await fetch("/api/catalog/products");
