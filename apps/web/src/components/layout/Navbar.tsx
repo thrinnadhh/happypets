@@ -63,13 +63,13 @@ export function Navbar(): JSX.Element {
             : "border-transparent bg-white/80 backdrop-blur-md"
         }`}
       >
-        <div className="mx-auto flex max-w-[1500px] items-center justify-between px-4 py-3 md:px-6">
+        <div className="mx-auto flex max-w-[1500px] items-center justify-between px-3 py-2 md:px-6 md:py-3">
           {/* Left: Menu + Logo */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 md:gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-muted transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 md:hidden"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-gray-200 bg-white text-muted transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-70 active:scale-95 md:hidden"
               aria-label="Open menu"
             >
               <MenuIcon />
@@ -148,6 +148,45 @@ export function Navbar(): JSX.Element {
       </motion.header>
 
       <CustomerSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+
+      {/* Mobile sticky bottom navigation bar (hidden on /product/* where sticky CTA lives) */}
+      {!location.pathname.startsWith("/product/") ? (
+        <nav
+          aria-label="Mobile Navigation"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-brand-100 bg-white/95 backdrop-blur-lg md:hidden"
+          style={{ paddingBottom: "max(0.35rem, env(safe-area-inset-bottom))" }}
+        >
+          <div className="grid grid-cols-5">
+            {[
+              { to: "/customer/home", label: "Home", icon: "🏠" },
+              { to: "/category/treats", label: "Treats", icon: "🦴" },
+              { to: "/grooming", label: "Grooming", icon: "✂️" },
+              { to: "/cart", label: "Cart", icon: "🛒", badge: itemCount },
+              { to: user ? "/profile" : "/login", label: user ? "Account" : "Sign In", icon: "👤" },
+            ].map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  `relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-bold transition active:scale-95 ${
+                    isActive ? "text-brand-700" : "text-muted"
+                  }`
+                }
+              >
+                <span className="relative text-base leading-none">
+                  {item.icon}
+                  {item.badge && item.badge > 0 ? (
+                    <span className="badge absolute -right-2.5 -top-1.5 !h-4 !min-w-4 !px-1 !text-[9px]">
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </span>
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      ) : null}
     </>
   );
 }
@@ -157,7 +196,7 @@ function FavoritesBtn({ count }: { count: number }): JSX.Element {
     <NavLink
       to="/favorites"
       className={({ isActive }) =>
-        `relative inline-flex h-9 w-9 items-center justify-center rounded-lg border transition ${
+        `relative inline-flex h-11 w-11 items-center justify-center rounded-xl border transition active:scale-95 md:h-9 md:w-9 md:rounded-lg ${
           isActive
             ? "border-brand-300 bg-brand-50 text-brand-700"
             : "border-gray-200 bg-white text-muted hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
@@ -167,7 +206,7 @@ function FavoritesBtn({ count }: { count: number }): JSX.Element {
     >
       <HeartIcon />
       {count > 0 && (
-        <span className="badge absolute -right-1.5 -top-1.5">{count}</span>
+        <span className="badge absolute -right-1 -top-1 md:-right-1.5 md:-top-1.5">{count}</span>
       )}
     </NavLink>
   );
@@ -178,7 +217,7 @@ function CartBtn({ count }: { count: number }): JSX.Element {
     <NavLink
       to="/cart"
       className={({ isActive }) =>
-        `relative inline-flex h-9 w-9 items-center justify-center rounded-lg border transition ${
+        `relative inline-flex h-11 w-11 items-center justify-center rounded-xl border transition active:scale-95 md:h-9 md:w-9 md:rounded-lg ${
           isActive
             ? "border-brand-300 bg-brand-50 text-brand-700"
             : "border-gray-200 bg-white text-muted hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
@@ -188,7 +227,7 @@ function CartBtn({ count }: { count: number }): JSX.Element {
     >
       <CartIcon />
       {count > 0 && (
-        <span className="badge absolute -right-1.5 -top-1.5">{count}</span>
+        <span className="badge absolute -right-1 -top-1 md:-right-1.5 md:-top-1.5">{count}</span>
       )}
     </NavLink>
   );

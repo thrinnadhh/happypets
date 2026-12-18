@@ -5,7 +5,7 @@ export function ContactPage(): JSX.Element {
   return (
     <PageTransition className="min-h-screen bg-page">
       <Navbar />
-      <main className="mx-auto max-w-2xl px-4 py-8 md:px-6">
+      <main className="mx-auto max-w-2xl px-3 pt-4 pb-24 md:px-6 md:py-8">
         <section className="card p-6 mb-5">
           <p className="text-xs font-bold uppercase tracking-widest text-brand-600">Contact</p>
           <h1 className="mt-2 text-3xl font-extrabold text-ink">Talk to the HappyPets Team 🐾</h1>

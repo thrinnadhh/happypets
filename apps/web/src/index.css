@@ -20,6 +20,7 @@
 
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
   }
 
   body {
@@ -28,7 +29,7 @@
     color: #0f1923;
     background: linear-gradient(160deg, #f0fffe 0%, #ffffff 60%, #f5fffe 100%);
     font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -174,6 +175,24 @@
 
   .bg-page {
     background: linear-gradient(160deg, #f0fffe 0%, #ffffff 60%, #f5fffe 100%);
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .input,
+  input,
+  select,
+  textarea {
+    font-size: 16px;
   }
 }
 

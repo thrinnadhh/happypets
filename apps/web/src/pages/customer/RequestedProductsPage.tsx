@@ -70,7 +70,7 @@ export function RequestedProductsPage(): JSX.Element {
   return (
     <PageTransition className="min-h-screen bg-page">
       <Navbar />
-      <main className="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      <main className="mx-auto max-w-6xl px-3 pt-4 pb-24 md:px-6 md:py-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <Link to="/customer/home" className="text-sm font-semibold text-brand-700 hover:underline">
             ← Back to Shop

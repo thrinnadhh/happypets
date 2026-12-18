@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchPublicPetSpotlights, PetSpotlight } from "@/lib/petSpotlights";
 import { CAT_HERO_PET, PET_MANIFEST, PetManifestEntry, TreatParticleKind } from "./petManifest";
@@ -41,9 +42,9 @@ const PETS_PAUSED_STORAGE_KEY = "happypets_pets_paused";
 
 const ZONE_POSITION: Record<string, string> = {
   "hero-top-left": "left-3 top-3 sm:left-6 sm:top-4",
-  "hero-top-right": "right-4 top-3 sm:right-[10%] sm:top-5",
+  "hero-top-right": "right-2 top-2 sm:right-[10%] sm:top-5",
   "hero-left": "left-2 bottom-1 sm:left-4 sm:bottom-2",
-  "hero-right": "right-3 bottom-10 sm:left-[57%] sm:right-auto sm:top-1/2 sm:bottom-auto sm:-translate-x-1/2 sm:-translate-y-1/2",
+  "hero-right": "right-2 bottom-12 sm:left-[57%] sm:right-auto sm:top-1/2 sm:bottom-auto sm:-translate-x-1/2 sm:-translate-y-1/2",
   "hero-bottom-right": "right-3 bottom-1 sm:right-6 sm:bottom-2",
 };
 
@@ -263,16 +264,123 @@ export function HeroPetOverlay({
       ))}
 
       {/* Subtle Toss-a-Treat control in bottom-center open space */}
-      <div className="pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center rounded-full border border-white/70 bg-white/85 px-1.5 py-1 shadow-soft backdrop-blur-md">
+      <div className="pointer-events-auto absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center rounded-full border border-white/70 bg-white/90 px-1.5 py-1 shadow-soft backdrop-blur-md md:bottom-3">
         <button
           type="button"
           onClick={handleTossClick}
-          className="rounded-full bg-brand-gradient px-3.5 py-1 text-[11px] font-bold text-ink transition hover:opacity-90 active:scale-95"
+          className="min-h-[34px] rounded-full bg-brand-gradient px-3.5 py-1 text-xs font-bold text-ink transition hover:opacity-90 active:scale-95 md:min-h-0 md:text-[11px]"
         >
           Toss a Treat 🦴
         </button>
       </div>
     </div>
+  );
+}
+
+export function WalkingPetTreatsStrip(): JSX.Element {
+  const { user } = useAuth();
+  const spotlights = usePetSpotlights();
+  const [reducedMotion, setReducedMotion] = useState(readReducedMotion);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = (): void => setReducedMotion(mq.matches);
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  const prefersCat = (() => {
+    if (user?.preferredPet === "cat") return true;
+    if (user?.preferredPet === "dog") return false;
+    try {
+      return localStorage.getItem("happypets_preferred_pet") === "cat";
+    } catch {
+      return false;
+    }
+  })();
+
+  const paradePets = PET_MANIFEST.map((pet) =>
+    prefersCat && pet.zone === "hero-right" ? CAT_HERO_PET : pet,
+  );
+
+  return (
+    <section
+      aria-label="Pets Carrying Treats"
+      className="relative overflow-x-clip rounded-2xl border border-[#f2e2cf] bg-gradient-to-r from-[#fdf7ed] via-[#fcecd9] to-[#fdf7ed] px-3 py-3 md:px-6 md:py-4"
+    >
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="text-xs font-extrabold uppercase tracking-wider text-[#b84c32]">
+          🐾 Fresh Picks Carried to Your Door
+        </p>
+        <span className="text-[11px] font-semibold text-[#6e4e3a]">Tap a pack to shop</span>
+      </div>
+
+      <div className="flex items-center justify-around gap-3 sm:gap-6">
+        {paradePets.map((pet, idx) => {
+          const spot = pet.spotlightSlotKey ? spotlights[pet.spotlightSlotKey] : undefined;
+          const foodTarget = spot?.product_id
+            ? `/product/${spot.product_id}`
+            : spot?.custom_link_url?.trim() || `/category/${pet.kind}`;
+
+          return (
+            <motion.div
+              key={`walk-${pet.id}`}
+              animate={
+                reducedMotion
+                  ? { x: 0, y: 0 }
+                  : {
+                      x: idx % 2 === 0 ? [-6, 8, -6] : [8, -6, 8],
+                      y: [0, -5, 0],
+                    }
+              }
+              transition={{
+                duration: 3.4 + idx * 0.45,
+                repeat: Infinity,
+                ease: "easeInOut",
+              }}
+              style={{ willChange: "transform" }}
+              className="relative flex flex-col items-center"
+            >
+              <div className="relative aspect-square h-16 w-16 sm:h-20 sm:w-20 md:h-24 md:w-24">
+                <img
+                  src={spot?.mascot_image_url || pet.r2Url}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-contain drop-shadow-[0_6px_12px_rgba(76,47,29,0.16)]"
+                />
+                {spot?.food_image_url ? (
+                  <Link
+                    to={foodTarget}
+                    aria-label={spot.badge_label || spot.product?.name || `Shop ${pet.name} food`}
+                    style={{
+                      left: `${spot.anchor_x}%`,
+                      top: `${spot.anchor_y}%`,
+                      transform: `translate(-50%, -50%) rotate(${spot.food_rotation}deg) scale(${spot.food_scale})`,
+                    }}
+                    className="absolute z-10 w-[34%] max-w-[34px] sm:max-w-[44px]"
+                  >
+                    <img
+                      src={spot.food_image_url}
+                      alt={spot.badge_label || spot.product?.name || "Pet food"}
+                      draggable={false}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-auto w-full object-contain drop-shadow-sm transition-transform active:scale-95"
+                    />
+                  </Link>
+                ) : null}
+              </div>
+              <span className="mt-1 truncate text-[10px] font-bold text-[#6e4e3a]">
+                {spot?.badge_label || pet.name}
+              </span>
+            </motion.div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

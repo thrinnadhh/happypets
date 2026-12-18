@@ -13,7 +13,7 @@ export function FavoritesPage(): JSX.Element {
   return (
     <PageTransition className="min-h-screen bg-page">
       <Navbar />
-      <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
+      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-3 pt-4 pb-24 md:gap-6 md:px-6 md:py-8 md:pb-8">
         <section className="card p-6">
           <p className="text-xs font-bold uppercase tracking-widest text-brand-600">Saved</p>
           <h1 className="mt-2 text-3xl font-extrabold text-ink">My Favourites ❤️</h1>
@@ -23,7 +23,7 @@ export function FavoritesPage(): JSX.Element {
         </section>
 
         {favoriteProducts.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 md:gap-4 xl:grid-cols-3 2xl:grid-cols-4">
             {favoriteProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}

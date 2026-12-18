@@ -22,7 +22,7 @@ export function OrdersPage(): JSX.Element {
   return (
     <PageTransition className="min-h-screen bg-page">
       <Navbar />
-      <main className="mx-auto flex max-w-[1500px] flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
+      <main className="mx-auto flex max-w-[1500px] flex-col gap-5 px-3 pt-4 pb-24 md:gap-6 md:px-6 md:py-8 md:pb-8">
         <section className="card p-6">
           <p className="text-xs font-bold uppercase tracking-widest text-brand-600">History</p>
           <h1 className="mt-2 text-3xl font-extrabold text-ink">My Orders 📦</h1>

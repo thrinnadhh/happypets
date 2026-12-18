@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Navbar } from "@/components/layout/Navbar";
-import { HeroPetOverlay, HomepagePetStage } from "@/components/pet-stage/HomepagePetStage";
+import { HeroPetOverlay, HomepagePetStage, WalkingPetTreatsStrip } from "@/components/pet-stage/HomepagePetStage";
 import { ProductCard } from "@/components/products/ProductCard";
 import { useCatalog } from "@/contexts/CatalogContext";
 import {
@@ -49,27 +49,27 @@ function ProductRail({
       initial={{ opacity: 0, y: 18 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-80px" }}
-      className="card p-5 md:p-6"
+      className="card p-3.5 sm:p-5 md:p-6"
     >
-      <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-4">
-        <div>
+      <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3 md:gap-4 md:pb-4">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            {emoji && <span className="text-2xl">{emoji}</span>}
-            <h2 className="text-xl font-extrabold text-ink">{title}</h2>
+            {emoji && <span className="text-xl md:text-2xl">{emoji}</span>}
+            <h2 className="truncate text-lg font-extrabold text-ink md:text-xl">{title}</h2>
           </div>
           {description && (
-            <p className="mt-1 text-sm text-muted">{description}</p>
+            <p className="mt-0.5 line-clamp-1 text-xs text-muted md:mt-1 md:line-clamp-none md:text-sm">{description}</p>
           )}
         </div>
-        {cta}
+        <div className="shrink-0">{cta}</div>
       </div>
 
       {products.length ? (
-        <div className="mt-4 flex snap-x gap-3 overflow-x-auto pb-2">
+        <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 no-scrollbar md:mt-4 md:pb-2">
           {products.map((product) => (
             <div
               key={product.id}
-              className="min-w-[200px] max-w-[200px] snap-start sm:min-w-[220px] sm:max-w-[220px]"
+              className="w-[46%] min-w-[158px] max-w-[188px] shrink-0 snap-start md:w-auto md:min-w-[220px] md:max-w-[220px]"
             >
               <ProductCard product={product} />
             </div>
@@ -87,18 +87,18 @@ function ProductRail({
 function CategoryChips(): JSX.Element {
   return (
     <section>
-      <h2 className="mb-3 text-base font-bold text-ink">Shop by Pet</h2>
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+      <h2 className="mb-2.5 text-base font-bold text-ink md:mb-3">Shop by Pet</h2>
+      <div className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 no-scrollbar sm:grid sm:grid-cols-6 sm:gap-3 sm:overflow-visible">
         {productCategories.map((cat) => (
           <Link
             key={cat}
             to={getCategoryPath(cat)}
-            className={`flex flex-col items-center gap-2 rounded-xl border bg-gradient-to-b p-4 text-center transition hover:-translate-y-1 hover:shadow-card ${
+            className={`flex min-w-[88px] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl border bg-gradient-to-b p-3 text-center transition active:scale-95 sm:min-w-0 sm:gap-2 sm:p-4 sm:hover:-translate-y-1 sm:hover:shadow-card ${
               categoryColors[cat] ?? "from-gray-100 to-gray-50 border-gray-200"
             }`}
           >
-            <span className="text-3xl">{categoryEmojis[cat] ?? "🐾"}</span>
-            <p className="text-xs font-semibold text-ink">{getCategoryLabel(cat)}</p>
+            <span className="text-2xl sm:text-3xl">{categoryEmojis[cat] ?? "🐾"}</span>
+            <p className="line-clamp-2 text-xs font-semibold text-ink">{getCategoryLabel(cat)}</p>
           </Link>
         ))}
       </div>
@@ -145,28 +145,28 @@ function BannerSlider({
           <div className="absolute -bottom-20 right-[4%] h-56 w-72 rounded-[48%] bg-[#8acbc8]/75 sm:h-64 sm:w-80" />
         </div>
 
-        <div className="relative z-10 flex h-[310px] items-center px-6 pb-10 sm:h-[360px] sm:px-12 sm:pb-8 md:h-[430px] md:pl-20">
-          <div className="max-w-lg">
-            <span className="inline-block rounded-full bg-[#f48668]/15 px-3.5 py-1 text-xs font-bold uppercase tracking-widest text-[#b84c32]">
-              🐾 Treats, Toys & Joy
+        <div className="relative z-10 flex min-h-[268px] items-center px-4 pb-14 pt-5 sm:h-[360px] sm:px-12 sm:pb-8 sm:pt-0 md:h-[430px] md:pl-20">
+          <div className="max-w-[63%] sm:max-w-lg">
+            <span className="inline-block rounded-full bg-[#f48668]/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#b84c32] sm:px-3.5 sm:text-xs">
+              🐾 Treats, Toys &amp; Joy
             </span>
-            <h1 className="mt-3 text-4xl font-extrabold leading-[1.1] tracking-tight text-[#4c2f1d] sm:text-5xl md:text-6xl">
+            <h1 className="mt-2.5 text-[clamp(1.6rem,6.6vw,3.75rem)] font-extrabold leading-[1.08] tracking-tight text-[#4c2f1d] sm:mt-3">
               Every Treat,{" "}
               <span className="block">Pure Joy! 🐾</span>
             </h1>
-            <p className="mt-3 max-w-md text-base font-medium text-[#6e4e3a] sm:text-lg">
-              Give your best friends the happiest moments with wholesome snacks, toys &amp; care.
+            <p className="mt-2 max-w-md text-xs font-medium leading-relaxed text-[#6e4e3a] sm:mt-3 sm:text-base md:text-lg">
+              Wholesome snacks, toys &amp; care for your best friends.
             </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div className="mt-4 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-3">
               <Link
                 to="/category/treats"
-                className="rounded-full bg-[#f48668] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:scale-105 hover:bg-[#e57355]"
+                className="inline-flex min-h-[40px] items-center rounded-full bg-[#f48668] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:scale-105 hover:bg-[#e57355] active:scale-95 sm:min-h-0 sm:px-6 sm:py-2.5 sm:text-sm"
               >
                 Shop Treats
               </Link>
               <Link
                 to="/category/dog"
-                className="rounded-full border-2 border-[#d9b89c] bg-white/85 px-6 py-2.5 text-sm font-bold text-[#4c2f1d] transition hover:bg-white"
+                className="inline-flex min-h-[40px] items-center rounded-full border-2 border-[#d9b89c] bg-white/90 px-4 py-2 text-xs font-bold text-[#4c2f1d] transition hover:bg-white active:scale-95 sm:min-h-0 sm:px-6 sm:py-2.5 sm:text-sm"
               >
                 Explore Toys
               </Link>
@@ -299,7 +299,7 @@ export function CustomerHomePage(): JSX.Element {
     <PageTransition className="min-h-screen bg-page">
       <Navbar />
       <HomepagePetStage tossTrigger={tossTrigger} />
-      <main className="mx-auto flex max-w-[1500px] flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
+      <main className="mx-auto flex max-w-[1500px] flex-col gap-4 px-3 pt-3 pb-24 md:gap-6 md:px-6 md:py-8 md:pb-8">
         {/* Search Bar */}
         <section className="relative z-10">
           <form onSubmit={handleSearchSubmit} className="flex gap-2">
@@ -422,6 +422,8 @@ export function CustomerHomePage(): JSX.Element {
         </section>
 
         <CategoryChips />
+
+        <WalkingPetTreatsStrip />
 
         {loading ? (
           <Loader label="Loading storefront…" />

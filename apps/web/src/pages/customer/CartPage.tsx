@@ -657,7 +657,7 @@ export function CartPage(): JSX.Element {
   return (
     <PageTransition className="min-h-screen bg-page">
       <Navbar />
-      <main className="mx-auto flex max-w-[1500px] flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
+      <main className="mx-auto flex max-w-[1500px] flex-col gap-5 px-3 pt-4 pb-24 md:gap-6 md:px-6 md:py-8 md:pb-8">
         <section className="card p-6">
           <p className="text-xs font-bold uppercase tracking-widest text-brand-600">Cart & Checkout</p>
           <h1 className="mt-2 text-3xl font-extrabold text-ink">🛒 Review Your Basket</h1>
@@ -680,19 +680,19 @@ export function CartPage(): JSX.Element {
                 const quantityAtLimit = item.quantity >= item.product.quantity;
 
                 return (
-                  <motion.article key={item.id} whileHover={{ y: -2 }} className="card grid gap-4 p-4 md:grid-cols-[100px_1fr]">
+                  <motion.article key={item.id} whileHover={{ y: -2 }} className="card grid grid-cols-[84px_1fr] gap-3 p-3 md:grid-cols-[100px_1fr] md:gap-4 md:p-4">
                     <img
                       src={item.product.image}
                       alt={item.product.name}
-                      className="h-24 w-full rounded-xl object-cover"
+                      className="h-[84px] w-[84px] rounded-xl object-cover md:h-24 md:w-full"
                     />
-                    <div className="flex flex-col gap-3">
-                      <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
-                        <div>
-                          <p className="text-xs font-bold uppercase tracking-widest text-brand-600">
+                    <div className="flex min-w-0 flex-col gap-2.5 md:gap-3">
+                      <div className="flex flex-col gap-1.5 md:flex-row md:items-start md:justify-between md:gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-brand-600 md:text-xs">
                             {item.product.brand}
                           </p>
-                          <Link to={`/product/${item.productId}`} className="mt-1 inline-block text-lg font-extrabold text-ink hover:text-brand-700">
+                          <Link to={`/product/${item.productId}`} className="mt-0.5 line-clamp-2 text-sm font-extrabold text-ink hover:text-brand-700 md:mt-1 md:inline-block md:text-lg">
                             {item.product.name}
                           </Link>
                           <p className="text-xs text-muted">
@@ -703,12 +703,12 @@ export function CartPage(): JSX.Element {
                           ) : itemOutOfStock ? (
                             <p className="mt-1 text-xs font-bold text-red-600">⚠️ Out of stock</p>
                           ) : (
-                            <p className="mt-1 text-xs text-muted">{item.product.quantity} available</p>
+                            <p className="mt-0.5 text-xs text-muted">{item.product.quantity} available</p>
                           )}
                           <p className="text-xs font-semibold text-ink">Item total: {formatInr(itemTotal)}</p>
                         </div>
-                        <div className="text-right">
-                          <p className="text-xl font-extrabold text-ink">{formatInr(discountedPrice)}</p>
+                        <div className="flex items-baseline gap-2 md:block md:text-right">
+                          <p className="text-base font-extrabold text-ink md:text-xl">{formatInr(discountedPrice)}</p>
                           {item.product.discount ? (
                             <p className="text-xs text-muted line-through">{formatInr(item.product.price)}</p>
                           ) : null}
@@ -721,16 +721,16 @@ export function CartPage(): JSX.Element {
                             type="button"
                             onClick={() => void handleUpdateQuantity(item.id, Math.max(1, item.quantity - 1))}
                             disabled={itemBusy || item.quantity <= 1}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg font-bold text-ink transition hover:bg-brand-50 disabled:opacity-30"
+                            className="flex h-9 w-9 items-center justify-center rounded-lg font-bold text-ink transition hover:bg-brand-50 disabled:opacity-30 md:h-8 md:w-8"
                           >
                             −
                           </button>
-                          <span className="min-w-[36px] text-center text-sm font-bold text-ink">{item.quantity}</span>
+                          <span className="min-w-[32px] text-center text-sm font-bold text-ink md:min-w-[36px]">{item.quantity}</span>
                           <button
                             type="button"
                             onClick={() => void handleUpdateQuantity(item.id, item.quantity + 1)}
                             disabled={itemBusy || itemExpired || itemOutOfStock || quantityAtLimit}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg font-bold text-ink transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-30"
+                            className="flex h-9 w-9 items-center justify-center rounded-lg font-bold text-ink transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-30 md:h-8 md:w-8"
                           >
                             +
                           </button>

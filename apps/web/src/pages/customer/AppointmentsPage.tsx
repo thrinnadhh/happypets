@@ -100,7 +100,7 @@ export function AppointmentsPage(): JSX.Element {
   return (
     <PageTransition className="min-h-screen bg-page">
       <Navbar />
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 md:px-6">
+      <main className="mx-auto max-w-6xl space-y-5 px-3 pt-4 pb-24 md:space-y-6 md:px-6 md:py-8 md:pb-8">
         {/* Vet Appointments: Coming in Future */}
         <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">

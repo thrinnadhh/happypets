@@ -29,7 +29,7 @@ export function ProfilePage(): JSX.Element {
   return (
     <PageTransition className="min-h-screen bg-page">
       <Navbar />
-      <main className="mx-auto max-w-lg px-4 py-6">
+      <main className="mx-auto max-w-lg px-3 pt-4 pb-24 md:px-4 md:py-6">
         {/* Profile header */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}

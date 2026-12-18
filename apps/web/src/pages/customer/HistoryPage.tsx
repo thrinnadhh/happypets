@@ -54,7 +54,7 @@ export function HistoryPage(): JSX.Element {
   return (
     <PageTransition className="min-h-screen bg-page">
       <Navbar />
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 md:px-6">
+      <main className="mx-auto max-w-6xl space-y-5 px-3 pt-4 pb-24 md:space-y-6 md:px-6 md:py-8 md:pb-8">
         <section className="card p-6">
           <p className="text-xs font-bold uppercase tracking-widest text-brand-600">
             Customer Activity

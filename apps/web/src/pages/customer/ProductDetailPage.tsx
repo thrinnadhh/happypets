@@ -216,7 +216,7 @@ export function ProductDetailPage(): JSX.Element {
   return (
     <PageTransition className="min-h-screen bg-page">
       <Navbar />
-      <main className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-6 md:px-6 md:py-8">
+      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-3 pt-4 pb-28 md:gap-8 md:px-6 md:py-8 md:pb-8">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-muted">
           <Link to="/customer/home" className="hover:text-brand-700">Home</Link>
@@ -229,10 +229,10 @@ export function ProductDetailPage(): JSX.Element {
         </nav>
 
         {/* Main product section */}
-        <section className="card grid gap-6 p-5 md:p-8 lg:grid-cols-[1fr_1fr]">
+        <section className="card grid gap-5 p-4 md:gap-6 md:p-8 lg:grid-cols-[1fr_1fr]">
           {/* Image gallery */}
           <div className="space-y-3">
-            <div className="overflow-hidden rounded-xl bg-gray-50">
+            <div className="relative overflow-hidden rounded-xl bg-gray-50">
               <motion.img
                 key={activeImage}
                 initial={{ opacity: 0, scale: 1.02 }}
@@ -240,8 +240,23 @@ export function ProductDetailPage(): JSX.Element {
                 transition={{ duration: 0.25 }}
                 src={activeImage}
                 alt={product.name}
-                className="h-[360px] w-full object-cover md:h-[460px]"
+                className="h-[280px] w-full object-cover sm:h-[360px] md:h-[460px]"
               />
+              {gallery.length > 1 ? (
+                <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-white/80 px-2.5 py-1 backdrop-blur-sm md:hidden">
+                  {gallery.map((img, i) => (
+                    <button
+                      key={`dot-${img}-${i}`}
+                      type="button"
+                      aria-label={`View image ${i + 1}`}
+                      onClick={() => setActiveImage(img)}
+                      className={`h-2 rounded-full transition-all ${
+                        activeImage === img ? "w-5 bg-brand-600" : "w-2 bg-gray-400/70"
+                      }`}
+                    />
+                  ))}
+                </div>
+              ) : null}
             </div>
             {gallery.length > 1 && (
               <div className="flex gap-2 overflow-x-auto pb-1">
@@ -404,9 +419,9 @@ export function ProductDetailPage(): JSX.Element {
               </Link>
             </div>
 
-            <div className="flex snap-x gap-4 overflow-x-auto pb-2">
+            <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 no-scrollbar md:gap-4">
               {previouslyOrderedAvailable.map((rp) => (
-                <div key={rp.id} className="min-w-[260px] max-w-[260px] snap-start">
+                <div key={rp.id} className="w-[46%] min-w-[158px] max-w-[188px] shrink-0 snap-start md:w-auto md:min-w-[260px] md:max-w-[260px]">
                   <ProductCard product={rp} />
                 </div>
               ))}
@@ -434,9 +449,9 @@ export function ProductDetailPage(): JSX.Element {
               </div>
             </div>
 
-            <div className="flex snap-x gap-4 overflow-x-auto pb-2">
+            <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 no-scrollbar md:gap-4">
               {smartRecommendations.items.map((rp) => (
-                <div key={rp.id} className="min-w-[260px] max-w-[260px] snap-start">
+                <div key={rp.id} className="w-[46%] min-w-[158px] max-w-[188px] shrink-0 snap-start md:w-auto md:min-w-[260px] md:max-w-[260px]">
                   <ProductCard product={rp} />
                 </div>
               ))}
@@ -444,6 +459,29 @@ export function ProductDetailPage(): JSX.Element {
           </section>
         ) : null}
       </main>
+
+      {/* Sticky mobile Add-to-Cart bar */}
+      <div
+        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-brand-100 bg-white/95 px-4 py-2.5 shadow-[0_-6px_24px_rgba(15,25,35,0.08)] backdrop-blur-lg md:hidden"
+        style={{ paddingBottom: "max(0.65rem, env(safe-area-inset-bottom))" }}
+      >
+        <div className="min-w-0">
+          <p className="text-lg font-extrabold leading-tight text-ink">{formatInr(discountedPrice)}</p>
+          {product.discount ? (
+            <p className="text-xs text-muted line-through">{formatInr(product.price)}</p>
+          ) : (
+            <p className="truncate text-[11px] text-muted">{product.weight || "In stock"}</p>
+          )}
+        </div>
+        <button
+          type="button"
+          disabled={addToCartDisabled}
+          onClick={handleAddToCart}
+          className="btn-primary min-h-[44px] flex-1 justify-center px-5 text-sm font-extrabold disabled:opacity-50"
+        >
+          {isExpired ? "Expired" : isOutOfStock ? "Out of Stock" : "🛒 Add to Cart"}
+        </button>
+      </div>
     </PageTransition>
   );
 }
