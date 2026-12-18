@@ -22,17 +22,9 @@ export function AdminProductsPage(): JSX.Element {
   const { products, loading, createProduct, updateProduct, deleteProduct } = useCatalog();
   const [open, setOpen] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
+  const [editPickerOpen, setEditPickerOpen] = useState(false);
+  const [editPickerQuery, setEditPickerQuery] = useState("");
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-  const [quickEditId, setQuickEditId] = useState<string | null>(null);
-  const [quickDraft, setQuickDraft] = useState<{
-    name: string;
-    brand: string;
-    price: number;
-    discount: number;
-    quantity: number;
-    weight: string;
-  } | null>(null);
-  const [savingQuick, setSavingQuick] = useState(false);
   const [availableShops, setAvailableShops] = useState<ShopLocation[]>([]);
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") ?? "");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
@@ -90,65 +82,32 @@ export function AdminProductsPage(): JSX.Element {
     });
   }, [products]);
 
-  const startQuickEdit = (product: Product): void => {
-    setQuickEditId(product.id);
-    setQuickDraft({
-      name: product.name,
-      brand: product.brand,
-      price: product.price,
-      discount: product.discount ?? 0,
-      quantity: product.quantity,
-      weight: product.weight,
+  const pickerMatches = useMemo(() => {
+    const q = editPickerQuery.trim().toLowerCase();
+    return sortProductsByPosition(products).filter((product) => {
+      if (!q) return true;
+      return [
+        product.name,
+        product.brand,
+        product.category,
+        product.productType,
+        product.weight,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
     });
-  };
+  }, [editPickerQuery, products]);
 
-  const saveQuickEdit = async (product: Product): Promise<void> => {
-    if (!quickDraft) return;
-    setSavingQuick(true);
-    try {
-      const nextInventories = product.shopInventories?.length
-        ? product.shopInventories.map((inv, idx) =>
-            idx === 0 ? { ...inv, stockQuantity: Math.max(0, quickDraft.quantity) } : inv,
-          )
-        : availableShops[0]
-          ? [
-              {
-                shopId: availableShops[0].id,
-                shopName: availableShops[0].name,
-                stockQuantity: Math.max(0, quickDraft.quantity),
-                isActive: true,
-              },
-            ]
-          : [];
-
-      await updateProduct(product.id, {
-        name: quickDraft.name.trim() || product.name,
-        brand: quickDraft.brand.trim() || product.brand,
-        category: product.category,
-        productType: product.productType,
-        lifeStage: product.lifeStage,
-        displaySection: product.displaySection,
-        position: product.position,
-        tags: product.tags,
-        image: product.image,
-        gallery: product.gallery,
-        description: product.description,
-        price: Math.max(1, quickDraft.price),
-        discount: Math.min(90, Math.max(0, quickDraft.discount)),
-        quantity: Math.max(0, quickDraft.quantity),
-        weight: quickDraft.weight.trim() || product.weight,
-        packetCount: product.packetCount,
-        isSample: product.isSample,
-        manufactureDate: product.manufactureDate,
-        expiryDate: product.expiryDate,
-        rating: product.rating,
-        shopInventories: nextInventories,
-      });
-      setQuickEditId(null);
-      setQuickDraft(null);
-    } finally {
-      setSavingQuick(false);
+  const handleOpenEditToolbar = (): void => {
+    if (searchQuery.trim() && orderedProducts.length === 1) {
+      setEditingProduct(orderedProducts[0]);
+      setOpen(true);
+      return;
     }
+    setEditPickerQuery(searchQuery);
+    setEditPickerOpen(true);
   };
 
   useEffect(() => {
@@ -189,6 +148,14 @@ export function AdminProductsPage(): JSX.Element {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleOpenEditToolbar}
+                      disabled={!products.length}
+                      className="btn-secondary disabled:opacity-50"
+                    >
+                      ✏️ Edit Product
+                    </button>
                     <button
                       type="button"
                       onClick={() => setCsvOpen(true)}
@@ -254,53 +221,29 @@ export function AdminProductsPage(): JSX.Element {
                     {
                       key: "name",
                       title: "Product",
-                      render: (product) =>
-                        quickEditId === product.id && quickDraft ? (
-                          <div className="min-w-[210px] space-y-1.5">
-                            <input
-                              value={quickDraft.name}
-                              onChange={(e) => setQuickDraft({ ...quickDraft, name: e.target.value })}
-                              className="input py-1 text-xs"
-                              placeholder="Product name"
+                      render: (product) => (
+                        <div className="flex min-w-[220px] items-center gap-3">
+                          {product.image ? (
+                            <img
+                              src={product.image}
+                              alt={product.name}
+                              className="h-11 w-11 shrink-0 rounded-lg border border-gray-200 object-cover"
                             />
-                            <div className="flex gap-1.5">
-                              <input
-                                value={quickDraft.brand}
-                                onChange={(e) => setQuickDraft({ ...quickDraft, brand: e.target.value })}
-                                className="input py-1 text-xs"
-                                placeholder="Brand"
-                              />
-                              <input
-                                value={quickDraft.weight}
-                                onChange={(e) => setQuickDraft({ ...quickDraft, weight: e.target.value })}
-                                className="input w-24 py-1 text-xs"
-                                placeholder="Pack"
-                              />
+                          ) : (
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-lg">
+                              🐾
                             </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-bold text-ink">{product.name}</p>
+                            <p className="text-xs text-slate-500">
+                              {product.brand}
+                              {product.weight ? ` · ${product.weight}` : ""}
+                              {product.packetCount > 1 ? ` (${product.packetCount} pk)` : ""}
+                            </p>
                           </div>
-                        ) : (
-                          <div className="flex min-w-[220px] items-center gap-3">
-                            {product.image ? (
-                              <img
-                                src={product.image}
-                                alt={product.name}
-                                className="h-11 w-11 shrink-0 rounded-lg border border-gray-200 object-cover"
-                              />
-                            ) : (
-                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-lg">
-                                🐾
-                              </div>
-                            )}
-                            <div className="min-w-0">
-                              <p className="truncate font-bold text-ink">{product.name}</p>
-                              <p className="text-xs text-slate-500">
-                                {product.brand}
-                                {product.weight ? ` · ${product.weight}` : ""}
-                                {product.packetCount > 1 ? ` (${product.packetCount} pk)` : ""}
-                              </p>
-                            </div>
-                          </div>
-                        ),
+                        </div>
+                      ),
                     },
                     {
                       key: "category",
@@ -346,128 +289,38 @@ export function AdminProductsPage(): JSX.Element {
                     {
                       key: "quantity",
                       title: "Stock",
-                      render: (product) =>
-                        quickEditId === product.id && quickDraft ? (
-                          <input
-                            type="number"
-                            min={0}
-                            value={quickDraft.quantity}
-                            onChange={(e) =>
-                              setQuickDraft({ ...quickDraft, quantity: Math.max(0, Number(e.target.value)) })
-                            }
-                            className="input w-20 py-1 text-xs"
-                          />
-                        ) : (
-                          <div className="space-y-1">
-                            <span
-                              className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                                product.quantity < 20
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-emerald-50 text-emerald-700"
-                              }`}
-                            >
-                              {product.quantity} in stock
-                            </span>
-                            {product.shopInventories?.length ? (
-                              <p className="text-[11px] text-slate-500">
-                                {product.shopInventories.map((i) => `${i.shopName} (${i.stockQuantity})`).join(", ")}
-                              </p>
-                            ) : null}
-                          </div>
-                        ),
+                      render: (product) => (
+                        <div className="space-y-1">
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                              product.quantity < 20
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-emerald-50 text-emerald-700"
+                            }`}
+                          >
+                            {product.quantity} in stock
+                          </span>
+                          {product.shopInventories?.length ? (
+                            <p className="text-[11px] text-slate-500">
+                              {product.shopInventories.map((i) => `${i.shopName} (${i.stockQuantity})`).join(", ")}
+                            </p>
+                          ) : null}
+                        </div>
+                      ),
                     },
                     {
                       key: "price",
                       title: "Price",
-                      render: (product) =>
-                        quickEditId === product.id && quickDraft ? (
-                          <div className="flex gap-1.5">
-                            <input
-                              type="number"
-                              min={1}
-                              value={quickDraft.price}
-                              onChange={(e) =>
-                                setQuickDraft({ ...quickDraft, price: Math.max(1, Number(e.target.value)) })
-                              }
-                              className="input w-20 py-1 text-xs"
-                              title="Price (INR)"
-                            />
-                            <input
-                              type="number"
-                              min={0}
-                              max={90}
-                              value={quickDraft.discount}
-                              onChange={(e) =>
-                                setQuickDraft({ ...quickDraft, discount: Math.max(0, Number(e.target.value)) })
-                              }
-                              className="input w-16 py-1 text-xs"
-                              title="Discount %"
-                            />
-                          </div>
-                        ) : (
-                          <div className="whitespace-nowrap">
-                            <p className="font-bold text-ink">{formatInr(product.price)}</p>
-                            {product.discount ? (
-                              <span className="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                                {product.discount}% OFF
-                              </span>
-                            ) : null}
-                          </div>
-                        ),
-                    },
-                    {
-                      key: "actions",
-                      title: "Actions",
-                      render: (product) =>
-                        quickEditId === product.id ? (
-                          <div className="flex items-center gap-1.5 whitespace-nowrap">
-                            <button
-                              type="button"
-                              disabled={savingQuick}
-                              onClick={() => void saveQuickEdit(product)}
-                              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
-                            >
-                              {savingQuick ? "Saving…" : "Save"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setQuickEditId(null);
-                                setQuickDraft(null);
-                              }}
-                              className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-muted hover:bg-gray-50"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1.5 whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => startQuickEdit(product)}
-                              className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
-                            >
-                              Quick Edit
-                            </button>
-                            <button
-                              onClick={() => {
-                                setEditingProduct(product);
-                                setOpen(true);
-                              }}
-                              className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100"
-                            >
-                              Full Edit
-                            </button>
-                            <button
-                              onClick={() => {
-                                void deleteProduct(product.id);
-                              }}
-                              className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-100"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        ),
+                      render: (product) => (
+                        <div className="whitespace-nowrap">
+                          <p className="font-bold text-ink">{formatInr(product.price)}</p>
+                          {product.discount ? (
+                            <span className="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                              {product.discount}% OFF
+                            </span>
+                          ) : null}
+                        </div>
+                      ),
                     },
                   ]}
                 />
@@ -492,6 +345,84 @@ export function AdminProductsPage(): JSX.Element {
         />
       ) : null}
 
+      {editPickerOpen ? (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs">
+          <div className="card flex max-h-[85vh] w-full max-w-2xl flex-col gap-4 p-6">
+            <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3">
+              <div>
+                <h2 className="text-xl font-extrabold text-ink">Search &amp; Edit Product</h2>
+                <p className="text-xs text-muted">
+                  Search by name, brand, category, or weight, then click Edit.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditPickerOpen(false)}
+                className="btn-secondary px-3 py-1.5 text-xs"
+              >
+                Close
+              </button>
+            </div>
+
+            <input
+              type="search"
+              autoFocus
+              value={editPickerQuery}
+              onChange={(e) => setEditPickerQuery(e.target.value)}
+              placeholder="Search products to edit…"
+              className="input bg-white"
+            />
+
+            <div className="flex-1 space-y-2 overflow-y-auto pr-1">
+              {pickerMatches.length ? (
+                pickerMatches.map((product) => (
+                  <div
+                    key={product.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50/70 p-3 hover:border-brand-200 hover:bg-white"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      {product.image ? (
+                        <img
+                          src={product.image}
+                          alt={product.name}
+                          className="h-11 w-11 shrink-0 rounded-lg border border-gray-200 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-lg">
+                          🐾
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-ink">{product.name}</p>
+                        <p className="truncate text-xs text-muted">
+                          {product.brand} · {getCategoryLabel(product.category)} ·{" "}
+                          {formatInr(product.price)} · {product.quantity} in stock
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditPickerOpen(false);
+                        setEditingProduct(product);
+                        setOpen(true);
+                      }}
+                      className="btn-primary shrink-0 px-4 py-1.5 text-xs"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <p className="py-8 text-center text-sm text-muted">
+                  No products match &ldquo;{editPickerQuery.trim()}&rdquo;.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <ProductFormModal
         open={open}
         product={editingProduct}
@@ -505,6 +436,9 @@ export function AdminProductsPage(): JSX.Element {
           }
 
           await createProduct(input);
+        }}
+        onDelete={async (productId) => {
+          await deleteProduct(productId);
         }}
       />
 

@@ -148,6 +148,7 @@ export function ProductFormModal({
   existingBrandsByCategory,
   onClose,
   onSave,
+  onDelete,
 }: {
   open: boolean;
   product?: Product | null;
@@ -155,6 +156,7 @@ export function ProductFormModal({
   existingBrandsByCategory: Record<ProductCategory, string[]>;
   onClose: () => void;
   onSave: (input: ProductFormInput) => Promise<void>;
+  onDelete?: (productId: string) => Promise<void>;
 }): JSX.Element {
   const [form, setForm] = useState<ProductFormInput>(emptyForm);
   const [brandMode, setBrandMode] = useState<"preset" | "other">("preset");
@@ -818,18 +820,40 @@ export function ProductFormModal({
                 />
               </label>
 
-              <div className="md:col-span-2 flex justify-end gap-3 pt-2">
-                <button type="button" onClick={onClose} className="soft-button">
-                  Cancel
-                </button>
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.98 }}
-                  disabled={uploading || saving || hasValidationErrors}
-                  className="primary-button disabled:opacity-60"
-                >
-                  {saving ? "Saving..." : product ? "Update Product" : "Create Product"}
-                </motion.button>
+              <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-2">
+                {product && onDelete ? (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={async () => {
+                      setSaving(true);
+                      try {
+                        await onDelete(product.id);
+                        onClose();
+                      } finally {
+                        setSaving(false);
+                      }
+                    }}
+                    className="btn-danger text-xs"
+                  >
+                    Delete Product
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex gap-3">
+                  <button type="button" onClick={onClose} className="soft-button">
+                    Cancel
+                  </button>
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.98 }}
+                    disabled={uploading || saving || hasValidationErrors}
+                    className="primary-button disabled:opacity-60"
+                  >
+                    {saving ? "Saving..." : product ? "Update Product" : "Create Product"}
+                  </motion.button>
+                </div>
               </div>
             </form>
           </motion.div>
