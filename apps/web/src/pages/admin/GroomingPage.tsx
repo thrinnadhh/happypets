@@ -6,10 +6,13 @@ import { PageTransition } from "@/components/common/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
 import {
   fetchAdminGroomingBookingsFromSupabase,
+  fetchAdminGroomingServicesFromSupabase,
   GroomingBooking,
   GroomingBookingStatus,
+  GroomingService,
   updateGroomingBookingDetailsInSupabase,
   updateGroomingBookingStatusInSupabase,
+  updateGroomingServiceInSupabase,
 } from "@/lib/supabase";
 import { adminLinks } from "@/pages/admin/navigation";
 
@@ -19,6 +22,12 @@ const PET_TYPES = ["Dog", "Cat", "Rabbit", "Other"];
 export function AdminGroomingPage(): JSX.Element {
   const [searchParams] = useSearchParams();
   const [bookings, setBookings] = useState<GroomingBooking[]>([]);
+  const [services, setServices] = useState<GroomingService[]>([]);
+  const [serviceDrafts, setServiceDrafts] = useState<
+    Record<string, { name: string; priceInr: number; durationMinutes: number; isActive: boolean }>
+  >({});
+  const [savingServiceId, setSavingServiceId] = useState<string | null>(null);
+  const [serviceMessage, setServiceMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -28,7 +37,25 @@ export function AdminGroomingPage(): JSX.Element {
   useEffect(() => {
     void (async () => {
       try {
-        setBookings(await fetchAdminGroomingBookingsFromSupabase());
+        const [loadedBookings, loadedServices] = await Promise.all([
+          fetchAdminGroomingBookingsFromSupabase(),
+          fetchAdminGroomingServicesFromSupabase().catch(() => []),
+        ]);
+        setBookings(loadedBookings);
+        setServices(loadedServices);
+        const drafts: Record<
+          string,
+          { name: string; priceInr: number; durationMinutes: number; isActive: boolean }
+        > = {};
+        loadedServices.forEach((srv) => {
+          drafts[srv.id] = {
+            name: srv.name,
+            priceInr: srv.priceInr,
+            durationMinutes: srv.durationMinutes,
+            isActive: srv.isActive !== false,
+          };
+        });
+        setServiceDrafts(drafts);
       } catch (issue) {
         setError(issue instanceof Error ? issue.message : "Unable to load grooming bookings.");
       } finally {
@@ -36,6 +63,25 @@ export function AdminGroomingPage(): JSX.Element {
       }
     })();
   }, []);
+
+  const handleSaveService = async (serviceId: string): Promise<void> => {
+    const draft = serviceDrafts[serviceId];
+    if (!draft) return;
+    setSavingServiceId(serviceId);
+    setError("");
+    setServiceMessage("");
+    try {
+      await updateGroomingServiceInSupabase(serviceId, draft);
+      setServices((prev) =>
+        prev.map((srv) => (srv.id === serviceId ? { ...srv, ...draft } : srv)),
+      );
+      setServiceMessage(`Updated "${draft.name}" (₹${draft.priceInr}).`);
+    } catch (issue) {
+      setError(issue instanceof Error ? issue.message : "Unable to update grooming service.");
+    } finally {
+      setSavingServiceId(null);
+    }
+  };
 
   const filteredBookings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -116,6 +162,126 @@ export function AdminGroomingPage(): JSX.Element {
               />
             </div>
           </section>
+
+          {services.length ? (
+            <section className="card p-6 space-y-4">
+              <div>
+                <h2 className="text-lg font-extrabold text-ink">Grooming Services (Inline Edit)</h2>
+                <p className="text-xs text-muted">
+                  Edit service name, duration, price (₹), or active status inline and save directly to Supabase.
+                </p>
+              </div>
+              {serviceMessage ? (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-700">
+                  {serviceMessage}
+                </div>
+              ) : null}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-gray-200 text-muted uppercase">
+                      <th className="py-2 pr-3">Service Name</th>
+                      <th className="py-2 pr-3">Duration (mins)</th>
+                      <th className="py-2 pr-3">Price (₹)</th>
+                      <th className="py-2 pr-3">Status</th>
+                      <th className="py-2 text-right">Save</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {services.map((srv) => {
+                      const draft = serviceDrafts[srv.id] ?? {
+                        name: srv.name,
+                        priceInr: srv.priceInr,
+                        durationMinutes: srv.durationMinutes,
+                        isActive: srv.isActive !== false,
+                      };
+                      const changed =
+                        draft.name !== srv.name ||
+                        draft.priceInr !== srv.priceInr ||
+                        draft.durationMinutes !== srv.durationMinutes ||
+                        draft.isActive !== (srv.isActive !== false);
+                      return (
+                        <tr key={srv.id}>
+                          <td className="py-2.5 pr-3">
+                            <input
+                              type="text"
+                              value={draft.name}
+                              onChange={(e) =>
+                                setServiceDrafts((prev) => ({
+                                  ...prev,
+                                  [srv.id]: { ...draft, name: e.target.value },
+                                }))
+                              }
+                              className="input w-full min-w-[200px] py-1.5 text-xs font-bold"
+                            />
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            <input
+                              type="number"
+                              min={10}
+                              step={5}
+                              value={draft.durationMinutes}
+                              onChange={(e) =>
+                                setServiceDrafts((prev) => ({
+                                  ...prev,
+                                  [srv.id]: {
+                                    ...draft,
+                                    durationMinutes: Number(e.target.value) || 60,
+                                  },
+                                }))
+                              }
+                              className="input w-24 py-1.5 text-xs"
+                            />
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            <input
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={draft.priceInr}
+                              onChange={(e) =>
+                                setServiceDrafts((prev) => ({
+                                  ...prev,
+                                  [srv.id]: { ...draft, priceInr: Number(e.target.value) || 0 },
+                                }))
+                              }
+                              className="input w-28 py-1.5 text-xs font-bold text-brand-700"
+                            />
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold">
+                              <input
+                                type="checkbox"
+                                checked={draft.isActive}
+                                onChange={(e) =>
+                                  setServiceDrafts((prev) => ({
+                                    ...prev,
+                                    [srv.id]: { ...draft, isActive: e.target.checked },
+                                  }))
+                                }
+                                className="h-4 w-4 accent-brand-500"
+                              />
+                              <span>{draft.isActive ? "Active" : "Hidden"}</span>
+                            </label>
+                          </td>
+                          <td className="py-2.5 text-right">
+                            <button
+                              type="button"
+                              disabled={!changed || savingServiceId === srv.id}
+                              onClick={() => void handleSaveService(srv.id)}
+                              className="btn-primary px-3 py-1.5 text-xs disabled:opacity-45"
+                            >
+                              {savingServiceId === srv.id ? "Saving…" : "Save"}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
 
           {error ? <p className="rounded-xl bg-red-50 px-4 py-3 text-xs text-red-600">{error}</p> : null}
 

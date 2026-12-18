@@ -1820,6 +1820,7 @@ export type GroomingService = {
   petTypes: string[];
   durationMinutes: number;
   priceInr: number;
+  isActive?: boolean;
 };
 
 export type GroomingBooking = {
@@ -1869,6 +1870,54 @@ export async function fetchGroomingServicesFromSupabase(): Promise<GroomingServi
     durationMinutes: Number(row.duration_minutes ?? 60),
     priceInr: Number(row.price_inr ?? 0),
   }));
+}
+
+export async function fetchAdminGroomingServicesFromSupabase(): Promise<GroomingService[]> {
+  const client = requireSupabaseClient();
+  const { data, error } = await client
+    .from("grooming_services")
+    .select("id, name, slug, description, pet_types, duration_minutes, price_inr, is_active")
+    .order("sort_order");
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []).map((row) => ({
+    id: String(row.id),
+    name: String(row.name ?? ""),
+    slug: String(row.slug ?? ""),
+    description: String(row.description ?? ""),
+    petTypes: Array.isArray(row.pet_types) ? row.pet_types.map(String) : ["Dog", "Cat"],
+    durationMinutes: Number(row.duration_minutes ?? 60),
+    priceInr: Number(row.price_inr ?? 0),
+    isActive: row.is_active !== false,
+  }));
+}
+
+export async function updateGroomingServiceInSupabase(
+  serviceId: string,
+  updates: {
+    name: string;
+    priceInr: number;
+    durationMinutes: number;
+    isActive: boolean;
+  },
+): Promise<void> {
+  const client = requireSupabaseClient();
+  const { error } = await client
+    .from("grooming_services")
+    .update({
+      name: updates.name.trim(),
+      price_inr: Math.max(0, Number(updates.priceInr) || 0),
+      duration_minutes: Math.max(10, Math.floor(Number(updates.durationMinutes) || 60)),
+      is_active: updates.isActive,
+    })
+    .eq("id", serviceId);
+
+  if (error) {
+    throw error;
+  }
 }
 
 export async function fetchGroomingBookingsFromSupabase(): Promise<GroomingBooking[]> {
