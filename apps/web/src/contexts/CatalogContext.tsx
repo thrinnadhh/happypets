@@ -21,6 +21,7 @@ type ProductInput = Omit<Product, "id" | "soldCount" | "revenue">;
 type CatalogContextValue = {
   products: Product[];
   loading: boolean;
+  refreshProducts: () => Promise<void>;
   createProduct: (input: ProductInput) => Promise<void>;
   updateProduct: (id: string, input: ProductInput) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
@@ -67,14 +68,19 @@ export function CatalogProvider({ children }: { children: React.ReactNode }): JS
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const refreshProducts = async (): Promise<void> => {
+    if (!isSupabaseConfigured) return;
+    const sourceProducts = await fetchProductsFromSupabase();
+    const normalized = sourceProducts.map(normalizeProduct);
+    startTransition(() => {
+      setProducts(sortProductsByPosition(normalized));
+    });
+  };
+
   useEffect(() => {
     const loadProducts = async (): Promise<void> => {
       try {
-        const sourceProducts = isSupabaseConfigured ? await fetchProductsFromSupabase() : [];
-        const normalized = sourceProducts.map(normalizeProduct);
-        startTransition(() => {
-          setProducts(sortProductsByPosition(normalized));
-        });
+        await refreshProducts();
       } finally {
         setLoading(false);
       }
@@ -126,6 +132,7 @@ export function CatalogProvider({ children }: { children: React.ReactNode }): JS
     () => ({
       products,
       loading,
+      refreshProducts,
       createProduct,
       updateProduct,
       deleteProduct,

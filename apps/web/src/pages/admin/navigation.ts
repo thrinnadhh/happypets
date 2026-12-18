@@ -1,5 +1,6 @@
 export const adminLinks = [
   { to: "/admin/dashboard", label: "Dashboard" },
+  { to: "/admin/billing", label: "Billing Counter" },
   { to: "/admin/products", label: "Products" },
   { to: "/admin/orders", label: "Orders" },
   { to: "/admin/requests", label: "Product Requests" },
