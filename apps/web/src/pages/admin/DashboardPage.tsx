@@ -8,13 +8,33 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   AdminDashboardMetrics,
   fetchAdminDashboardMetricsFromSupabase,
+  supabase,
 } from "@/lib/supabase";
 import { adminLinks } from "@/pages/admin/navigation";
+
+interface StorageStatsResponse {
+  r2: {
+    configured: boolean;
+    usedBytes: number;
+    fileCount: number;
+    limitBytes: number;
+    usagePercent: number;
+  };
+  tables: Record<string, number | null>;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
 
 export function AdminDashboardPage(): JSX.Element {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [metrics, setMetrics] = useState<AdminDashboardMetrics | null>(null);
+  const [storageStats, setStorageStats] = useState<StorageStatsResponse | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchTarget, setSearchTarget] = useState<"/admin/products" | "/admin/orders" | "/admin/requests" | "/admin/grooming">("/admin/products");
 
@@ -22,6 +42,22 @@ export function AdminDashboardPage(): JSX.Element {
     void fetchAdminDashboardMetricsFromSupabase()
       .then(setMetrics)
       .catch(() => setMetrics(null));
+
+    void (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) return;
+        const res = await fetch("/api/admin/storage-stats", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          setStorageStats((await res.json()) as StorageStatsResponse);
+        }
+      } catch {
+        // Ignore when running without Worker API
+      }
+    })();
   }, []);
 
   const handleDashboardSearch = (event: FormEvent<HTMLFormElement>): void => {
@@ -146,10 +182,21 @@ export function AdminDashboardPage(): JSX.Element {
                   </p>
                 </div>
                 <div className="rounded-xl bg-gray-50 p-4">
-                  <p className="text-xs text-muted">Permissions</p>
-                  <p className="mt-2 text-xs leading-6 text-muted">
-                    Admin access includes Products, Orders, Product Requests, Grooming, Banners, Coupons, and Delivery.
-                  </p>
+                  <p className="text-xs text-muted">R2 Media &amp; DB Quota</p>
+                  {storageStats ? (
+                    <div className="mt-2 space-y-1 text-xs text-muted">
+                      <p className="font-bold text-ink">
+                        R2: {formatBytes(storageStats.r2.usedBytes)} / 10 GB ({storageStats.r2.fileCount} files · {storageStats.r2.usagePercent}%)
+                      </p>
+                      <p>
+                        Orders: {storageStats.tables.orders ?? "—"} · POS Bills: {storageStats.tables.pos_bills ?? "—"} · Spotlights: {storageStats.tables.homepage_pet_spotlights ?? "—"}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-xs leading-6 text-muted">
+                      Admin access includes Products, Billing Counter, Orders, Product Requests, Grooming, Banners, Pet Showcase, Coupons, and Delivery.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

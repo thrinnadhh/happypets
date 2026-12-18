@@ -10,6 +10,20 @@ export interface Env {
   NEXT_PUBLIC_SUPABASE_ANON_KEY?: string;
   VITE_SUPABASE_ANON_KEY?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
+  WHATSAPP_ACCESS_TOKEN?: string;
+  WHATSAPP_PHONE_NUMBER_ID?: string;
+  WHATSAPP_GRAPH_VERSION?: string;
+  WHATSAPP_OTP_TEMPLATE?: string;
+  WHATSAPP_ORDER_TEMPLATE?: string;
+  WHATSAPP_BOOKING_TEMPLATE?: string;
+  WHATSAPP_ADMIN_PHONES?: string;
+  WHATSAPP_ADMIN_ORDER_TEMPLATE?: string;
+  WHATSAPP_ADMIN_BOOKING_TEMPLATE?: string;
+  OTP_HMAC_SECRET?: string;
+  CASHFREE_APP_ID?: string;
+  CASHFREE_SECRET_KEY?: string;
+  CASHFREE_ENV?: string;
+  CASHFREE_API_VERSION?: string;
 }
 
 export function getSupabaseUrl(env: Env): string {

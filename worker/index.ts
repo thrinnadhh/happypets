@@ -1,6 +1,18 @@
 import { getR2PublicBaseUrl, type Env as BaseEnv } from "../functions/_lib/env";
 import { ApiError, handleApiError, jsonResponse, requireAdminUser } from "../functions/_lib/auth";
 import {
+  handleNotifyBookingWhatsApp,
+  handleNotifyOrderWhatsApp,
+  handlePaymentsConfig,
+  handlePaymentsCreateOrder,
+  handlePaymentsRefund,
+  handlePaymentsVerifyOrder,
+  handlePaymentsWebhook,
+  handleSendWhatsAppOtp,
+  handleStorageStats,
+  handleVerifyWhatsAppOtp,
+} from "../functions/_lib/handlers";
+import {
   ALLOWED_MEDIA_FOLDERS,
   detectImageMimeFromBytes,
   extensionForMime,
@@ -8,6 +20,7 @@ import {
   MAX_MEDIA_SIZE_BYTES,
 } from "../functions/_lib/media";
 import { CACHE_KEYS, checkRateLimit, getOrSetCache, invalidateCatalogCache } from "../functions/_lib/redis";
+import { withSecurityHeaders } from "../functions/_lib/security";
 import {
   fetchPetSpotlightForAdmin,
   fetchPublicBannersPayload,
@@ -175,15 +188,56 @@ export default {
     const url = new URL(request.url);
     const { pathname } = url;
 
-    if (pathname.startsWith("/api/")) {
-      try {
-        if (pathname === "/api/media/upload" && request.method === "POST") {
-          return await handleMediaUpload(request, env);
-        }
+    const handleRequest = async (): Promise<Response> => {
+      if (pathname.startsWith("/api/")) {
+        try {
+          if (pathname === "/api/media/upload" && request.method === "POST") {
+            return await handleMediaUpload(request, env);
+          }
 
-        if (pathname === "/api/media/delete" && request.method === "DELETE") {
-          return await handleMediaDelete(request, env);
-        }
+          if (pathname === "/api/media/delete" && request.method === "DELETE") {
+            return await handleMediaDelete(request, env);
+          }
+
+          if (pathname === "/api/admin/storage-stats" && request.method === "GET") {
+            return await handleStorageStats(request, env);
+          }
+
+          if (pathname === "/api/auth/send-whatsapp-otp" && request.method === "POST") {
+            return await handleSendWhatsAppOtp(request, env);
+          }
+
+          if (pathname === "/api/auth/verify-whatsapp-otp" && request.method === "POST") {
+            return await handleVerifyWhatsAppOtp(request, env);
+          }
+
+          if (pathname === "/api/notify/order-whatsapp" && request.method === "POST") {
+            return await handleNotifyOrderWhatsApp(request, env);
+          }
+
+          if (pathname === "/api/notify/booking-whatsapp" && request.method === "POST") {
+            return await handleNotifyBookingWhatsApp(request, env);
+          }
+
+          if (pathname === "/api/payments/config" && request.method === "GET") {
+            return handlePaymentsConfig(env);
+          }
+
+          if (pathname === "/api/payments/create-order" && request.method === "POST") {
+            return await handlePaymentsCreateOrder(request, env);
+          }
+
+          if (pathname === "/api/payments/verify-order" && request.method === "POST") {
+            return await handlePaymentsVerifyOrder(request, env);
+          }
+
+          if (pathname === "/api/payments/webhook" && request.method === "POST") {
+            return await handlePaymentsWebhook(request, env);
+          }
+
+          if (pathname === "/api/payments/refund" && request.method === "POST") {
+            return await handlePaymentsRefund(request, env);
+          }
 
         if (pathname === "/api/catalog/products" && request.method === "GET") {
           return await serveWithEdgeCache(request, ctx, async () => {
@@ -339,12 +393,15 @@ export default {
           return jsonResponse({ invalidated });
         }
 
-        return jsonResponse({ error: "Not found." }, 404);
-      } catch (error) {
-        return handleApiError(error);
+          return jsonResponse({ error: "Not found." }, 404);
+        } catch (error) {
+          return handleApiError(error);
+        }
       }
-    }
 
-    return env.ASSETS.fetch(request);
+      return env.ASSETS.fetch(request);
+    };
+
+    return withSecurityHeaders(await handleRequest());
   },
 } satisfies ExportedHandler<WorkerEnv>;

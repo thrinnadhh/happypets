@@ -1,0 +1,553 @@
+import { ApiError, jsonResponse, requireAdminUser } from "./auth";
+import { claimWebhookEvent, computeCashfreeSignature, getCashfreeConfig } from "./cashfree";
+import { getSupabaseAnonKey, getSupabaseUrl, type Env } from "./env";
+import { checkRateLimit } from "./redis";
+import { timingSafeEqual } from "./security";
+import {
+  generateSixDigitOtp,
+  hashOtp,
+  isWhatsAppConfigured,
+  normalizeWhatsAppPhone,
+  notifyAdminsWhatsApp,
+  sendWhatsAppTemplate,
+} from "./whatsapp";
+
+const R2_FREE_TIER_BYTES = 10 * 1024 * 1024 * 1024;
+
+function requireServiceKey(env: Env): string {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!key) {
+    throw new ApiError(503, "SUPABASE_SERVICE_ROLE_KEY is not configured on the Worker.");
+  }
+  return key;
+}
+
+async function fetchTableRowCount(
+  supabaseUrl: string,
+  authKey: string,
+  table: string,
+): Promise<number | null> {
+  try {
+    const res = await fetch(`${supabaseUrl}/rest/v1/${table}?select=id&limit=1`, {
+      method: "GET",
+      headers: {
+        apikey: authKey,
+        Authorization: `Bearer ${authKey}`,
+        Prefer: "count=exact",
+      },
+    });
+    const range = res.headers.get("Content-Range") ?? "";
+    const totalPart = range.split("/")[1];
+    const parsed = totalPart ? Number(totalPart) : NaN;
+    return Number.isFinite(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function handleStorageStats(request: Request, env: Env): Promise<Response> {
+  const admin = await requireAdminUser(request, env);
+
+  let usedBytes = 0;
+  let fileCount = 0;
+  let cursor: string | undefined;
+  let pages = 0;
+
+  if (env.MEDIA_BUCKET && typeof env.MEDIA_BUCKET.list === "function") {
+    do {
+      const listed = await env.MEDIA_BUCKET.list({ limit: 1000, ...(cursor ? { cursor } : {}) });
+      for (const obj of listed.objects ?? []) {
+        usedBytes += Number(obj.size) || 0;
+        fileCount += 1;
+      }
+      cursor = listed.truncated ? listed.cursor : undefined;
+      pages += 1;
+    } while (cursor && pages < 20);
+  }
+
+  const supabaseUrl = getSupabaseUrl(env);
+  const authKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim() || admin.accessToken || getSupabaseAnonKey(env);
+  const tables = ["products", "orders", "pos_bills", "grooming_bookings", "product_requests", "homepage_pet_spotlights"];
+  const countsEntries = await Promise.all(
+    tables.map(async (table) => [table, await fetchTableRowCount(supabaseUrl, authKey, table)] as const),
+  );
+
+  return jsonResponse({
+    r2: {
+      configured: Boolean(env.MEDIA_BUCKET),
+      usedBytes,
+      fileCount,
+      limitBytes: R2_FREE_TIER_BYTES,
+      availableBytes: Math.max(0, R2_FREE_TIER_BYTES - usedBytes),
+      usagePercent: Number(((usedBytes / R2_FREE_TIER_BYTES) * 100).toFixed(2)),
+    },
+    tables: Object.fromEntries(countsEntries),
+  });
+}
+
+export async function handleSendWhatsAppOtp(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json().catch(() => null)) as { phone?: string } | null;
+  const rawPhone = body?.phone?.trim() ?? "";
+  if (!rawPhone) {
+    throw new ApiError(400, "WhatsApp mobile number is required.");
+  }
+
+  let phoneDigits: string;
+  try {
+    phoneDigits = normalizeWhatsAppPhone(rawPhone);
+  } catch (err) {
+    throw new ApiError(400, err instanceof Error ? err.message : "Invalid phone number.");
+  }
+
+  const rate = await checkRateLimit(env, "whatsapp-otp", phoneDigits, 5, 60);
+  if (!rate.allowed) {
+    throw new ApiError(429, "Too many OTP requests. Please wait a minute.", {
+      "Retry-After": String(rate.retryAfterSeconds),
+    });
+  }
+
+  const secret = env.OTP_HMAC_SECRET?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!secret || !env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    return jsonResponse({
+      sent: false,
+      configured: false,
+      message: "WhatsApp OTP backend secrets are not configured yet.",
+    }, 503);
+  }
+
+  const otp = generateSixDigitOtp();
+  const otpHash = await hashOtp(phoneDigits, otp, secret);
+  const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+
+  const supabaseUrl = getSupabaseUrl(env);
+  const serviceKey = requireServiceKey(env);
+  const insertRes = await fetch(`${supabaseUrl}/rest/v1/whatsapp_otp_challenges`, {
+    method: "POST",
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      phone_digits: phoneDigits,
+      otp_hash: otpHash,
+      expires_at: expiresAt,
+    }),
+  });
+
+  if (!insertRes.ok) {
+    throw new ApiError(500, "Failed to create OTP challenge.");
+  }
+
+  const templateName = env.WHATSAPP_OTP_TEMPLATE?.trim() || "happypets_auth_otp";
+  const delivery = isWhatsAppConfigured(env)
+    ? await sendWhatsAppTemplate(env, { to: phoneDigits, templateName, bodyParams: [otp] })
+    : { sent: false, reason: "WhatsApp Cloud API token not configured." };
+
+  if (!delivery.sent) {
+    throw new ApiError(502, delivery.reason || "Unable to deliver WhatsApp OTP.");
+  }
+
+  return jsonResponse({ sent: true, configured: true, expiresInSeconds: 300 });
+}
+
+export async function handleVerifyWhatsAppOtp(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json().catch(() => null)) as { phone?: string; otp?: string } | null;
+  const rawPhone = body?.phone?.trim() ?? "";
+  const otp = body?.otp?.trim() ?? "";
+  if (!rawPhone || !/^\d{4,8}$/.test(otp)) {
+    throw new ApiError(400, "Valid phone number and OTP code are required.");
+  }
+
+  const phoneDigits = normalizeWhatsAppPhone(rawPhone);
+  const secret = env.OTP_HMAC_SECRET?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const serviceKey = requireServiceKey(env);
+  if (!secret) {
+    throw new ApiError(503, "OTP verification secret is not configured.");
+  }
+
+  const supabaseUrl = getSupabaseUrl(env);
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/whatsapp_otp_challenges?phone_digits=eq.${encodeURIComponent(phoneDigits)}&consumed=eq.false&order=created_at.desc&limit=1`,
+    {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+    },
+  );
+  const rows = (await res.json().catch(() => [])) as Array<{
+    id: string;
+    otp_hash: string;
+    expires_at: string;
+    attempts: number;
+  }>;
+
+  const challenge = rows[0];
+  if (!challenge) {
+    throw new ApiError(400, "No active OTP found. Please request a new code.");
+  }
+  if (new Date(challenge.expires_at).getTime() < Date.now()) {
+    throw new ApiError(400, "OTP expired. Please request a new code.");
+  }
+  if (challenge.attempts >= 5) {
+    throw new ApiError(429, "Too many failed attempts. Request a new OTP.");
+  }
+
+  const candidateHash = await hashOtp(phoneDigits, otp, secret);
+  if (!timingSafeEqual(candidateHash, challenge.otp_hash)) {
+    await fetch(`${supabaseUrl}/rest/v1/whatsapp_otp_challenges?id=eq.${challenge.id}`, {
+      method: "PATCH",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ attempts: challenge.attempts + 1 }),
+    });
+    throw new ApiError(400, "Incorrect OTP code.");
+  }
+
+  await fetch(`${supabaseUrl}/rest/v1/whatsapp_otp_challenges?id=eq.${challenge.id}`, {
+    method: "PATCH",
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ consumed: true }),
+  });
+
+  return jsonResponse({ verified: true, phone: phoneDigits });
+}
+
+export async function handleNotifyOrderWhatsApp(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json().catch(() => null)) as {
+    phone?: string;
+    orderNumber?: string;
+    totalInr?: number | string;
+    customerName?: string;
+  } | null;
+
+  if (!isWhatsAppConfigured(env)) {
+    return jsonResponse({ sent: false, configured: false });
+  }
+
+  const orderNo = String(body?.orderNumber ?? "").trim() || "Order";
+  const total = String(body?.totalInr ?? "").trim() || "0";
+  const customer = String(body?.customerName ?? "").trim() || "Customer";
+  const customerTemplate = env.WHATSAPP_ORDER_TEMPLATE?.trim() || "happypets_order_confirmation";
+
+  let customerSent = false;
+  if (body?.phone?.trim()) {
+    const res = await sendWhatsAppTemplate(env, {
+      to: body.phone,
+      templateName: customerTemplate,
+      bodyParams: [customer, orderNo, total],
+    });
+    customerSent = res.sent;
+  }
+
+  const adminSent = await notifyAdminsWhatsApp(
+    env,
+    env.WHATSAPP_ADMIN_ORDER_TEMPLATE?.trim() || customerTemplate,
+    [customer, orderNo, total],
+  );
+
+  return jsonResponse({ configured: true, customerSent, adminSent });
+}
+
+export async function handleNotifyBookingWhatsApp(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json().catch(() => null)) as {
+    phone?: string;
+    petName?: string;
+    serviceName?: string;
+    preferredDate?: string;
+    preferredSlot?: string;
+  } | null;
+
+  if (!isWhatsAppConfigured(env)) {
+    return jsonResponse({ sent: false, configured: false });
+  }
+
+  const pet = String(body?.petName ?? "").trim() || "Pet";
+  const service = String(body?.serviceName ?? "").trim() || "Grooming";
+  const slot = `${String(body?.preferredDate ?? "").trim()} ${String(body?.preferredSlot ?? "").trim()}`.trim();
+  const template = env.WHATSAPP_BOOKING_TEMPLATE?.trim() || "happypets_booking_confirmation";
+
+  let customerSent = false;
+  if (body?.phone?.trim()) {
+    const res = await sendWhatsAppTemplate(env, {
+      to: body.phone,
+      templateName: template,
+      bodyParams: [pet, service, slot],
+    });
+    customerSent = res.sent;
+  }
+
+  const adminSent = await notifyAdminsWhatsApp(
+    env,
+    env.WHATSAPP_ADMIN_BOOKING_TEMPLATE?.trim() || template,
+    [pet, service, slot],
+  );
+
+  return jsonResponse({ configured: true, customerSent, adminSent });
+}
+
+export function handlePaymentsConfig(env: Env): Response {
+  const cfg = getCashfreeConfig(env);
+  return jsonResponse({
+    configured: cfg.configured,
+    envName: cfg.envName,
+    sdkUrl: "https://sdk.cashfree.com/js/v3/cashfree.js",
+  });
+}
+
+export async function handlePaymentsCreateOrder(request: Request, env: Env): Promise<Response> {
+  const cfg = getCashfreeConfig(env);
+  if (!cfg.configured) {
+    throw new ApiError(503, "Cashfree payment gateway credentials are not configured yet.");
+  }
+
+  const body = (await request.json().catch(() => null)) as {
+    order_id?: string;
+    customer_name?: string;
+    customer_phone?: string;
+    customer_email?: string;
+    return_url?: string;
+    items?: Array<{ productId?: string; quantity?: number }>;
+    shipping_inr?: number;
+    discount_inr?: number;
+  } | null;
+
+  const orderId = body?.order_id?.trim() ?? "";
+  const customerName = body?.customer_name?.trim() ?? "";
+  const cleanPhone = (body?.customer_phone ?? "").replace(/\D/g, "").slice(-10);
+  const items = Array.isArray(body?.items) ? body.items : [];
+
+  if (orderId.length < 3 || !customerName || cleanPhone.length < 10 || !items.length) {
+    throw new ApiError(400, "Valid order_id, customer_name, 10-digit customer_phone, and items are required.");
+  }
+
+  // Recompute authoritative total from Supabase products (never trust client-supplied prices)
+  const supabaseUrl = getSupabaseUrl(env);
+  const authKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim() || getSupabaseAnonKey(env);
+  const ids = items.map((i) => i.productId).filter((id): id is string => Boolean(id));
+  const prodRes = await fetch(
+    `${supabaseUrl}/rest/v1/products?select=id,price_inr,discount&id=in.(${ids.map((id) => encodeURIComponent(id)).join(",")})`,
+    {
+      headers: {
+        apikey: authKey,
+        Authorization: `Bearer ${authKey}`,
+      },
+    },
+  );
+  if (!prodRes.ok) {
+    throw new ApiError(502, "Unable to verify product pricing from Supabase.");
+  }
+  const prodRows = (await prodRes.json()) as Array<{ id: string; price_inr: number; discount?: number | null }>;
+  const prodMap = new Map(prodRows.map((p) => [p.id, p]));
+
+  let subtotal = 0;
+  for (const item of items) {
+    const qty = Math.max(1, Math.floor(Number(item.quantity ?? 1)));
+    const prod = item.productId ? prodMap.get(item.productId) : undefined;
+    if (!prod) {
+      throw new ApiError(400, `Product ${item.productId ?? ""} not found.`);
+    }
+    const disc = Math.min(Math.max(Number(prod.discount ?? 0), 0), 95);
+    const unit = Number((Number(prod.price_inr) * (1 - disc / 100)).toFixed(2));
+    subtotal += unit * qty;
+  }
+
+  const shippingInr = Math.max(0, Number(body?.shipping_inr ?? 0) || 0);
+  const discountInr = Math.min(Math.max(0, Number(body?.discount_inr ?? 0) || 0), subtotal);
+  const orderAmount = Math.max(1, Number((subtotal + shippingInr - discountInr).toFixed(2)));
+
+  const cfRes = await fetch(`${cfg.baseUrl}/orders`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-version": cfg.apiVersion,
+      "x-client-id": cfg.appId,
+      "x-client-secret": cfg.secretKey,
+    },
+    body: JSON.stringify({
+      order_id: orderId,
+      order_amount: orderAmount,
+      order_currency: "INR",
+      customer_details: {
+        customer_id: `cust_${cleanPhone}`,
+        customer_name: customerName,
+        customer_phone: cleanPhone,
+        customer_email: body?.customer_email?.trim() || "orders@thehappypets.in",
+      },
+      order_meta: {
+        return_url: body?.return_url?.trim() || `${new URL(request.url).origin}/customer/orders?order_id={order_id}`,
+      },
+    }),
+  });
+
+  const cfPayload = (await cfRes.json().catch(() => ({}))) as {
+    payment_session_id?: string;
+    order_id?: string;
+    message?: string;
+  };
+  if (!cfRes.ok || !cfPayload.payment_session_id) {
+    throw new ApiError(502, cfPayload.message || "Cashfree order creation failed.");
+  }
+
+  return jsonResponse({
+    order_id: cfPayload.order_id ?? orderId,
+    payment_session_id: cfPayload.payment_session_id,
+    order_amount: orderAmount,
+    cashfree_env: cfg.envName,
+  });
+}
+
+export async function handlePaymentsVerifyOrder(request: Request, env: Env): Promise<Response> {
+  const cfg = getCashfreeConfig(env);
+  if (!cfg.configured) {
+    throw new ApiError(503, "Cashfree is not configured.");
+  }
+
+  const body = (await request.json().catch(() => null)) as { order_id?: string } | null;
+  const orderId = body?.order_id?.trim() ?? "";
+  if (!orderId) {
+    throw new ApiError(400, "order_id is required.");
+  }
+
+  const cfRes = await fetch(`${cfg.baseUrl}/orders/${encodeURIComponent(orderId)}`, {
+    headers: {
+      "x-api-version": cfg.apiVersion,
+      "x-client-id": cfg.appId,
+      "x-client-secret": cfg.secretKey,
+    },
+  });
+  const cfPayload = (await cfRes.json().catch(() => ({}))) as {
+    order_id?: string;
+    order_status?: string;
+    order_amount?: number;
+    message?: string;
+  };
+  if (!cfRes.ok) {
+    throw new ApiError(502, cfPayload.message || "Unable to verify Cashfree order.");
+  }
+
+  return jsonResponse({
+    order_id: cfPayload.order_id ?? orderId,
+    order_status: cfPayload.order_status ?? "ACTIVE",
+    paid: cfPayload.order_status === "PAID",
+    order_amount: cfPayload.order_amount ?? 0,
+  });
+}
+
+export async function handlePaymentsWebhook(request: Request, env: Env): Promise<Response> {
+  const cfg = getCashfreeConfig(env);
+  if (!cfg.configured) {
+    throw new ApiError(503, "Cashfree webhook secret is not configured.");
+  }
+
+  const signature = request.headers.get("x-webhook-signature") ?? "";
+  const timestamp = request.headers.get("x-webhook-timestamp") ?? "";
+  const rawBody = await request.text();
+
+  if (!signature || !timestamp) {
+    throw new ApiError(401, "Missing Cashfree webhook signature headers.");
+  }
+
+  const expectedSig = await computeCashfreeSignature(cfg.secretKey, timestamp, rawBody);
+  if (!timingSafeEqual(signature, expectedSig)) {
+    throw new ApiError(401, "Invalid Cashfree webhook signature.");
+  }
+
+  const payload = JSON.parse(rawBody || "{}") as {
+    type?: string;
+    data?: {
+      order?: { order_id?: string };
+      payment?: { cf_payment_id?: string | number; payment_status?: string };
+    };
+  };
+
+  const eventType = payload.type ?? "UNKNOWN";
+  const orderId = payload.data?.order?.order_id ?? null;
+  const paymentId = payload.data?.payment?.cf_payment_id
+    ? String(payload.data.payment.cf_payment_id)
+    : null;
+  const eventId = `${eventType}:${orderId ?? "none"}:${paymentId ?? timestamp}`;
+
+  const { duplicate } = await claimWebhookEvent(env, eventId, eventType, orderId, payload);
+  if (duplicate) {
+    return jsonResponse({ ok: true, duplicate: true });
+  }
+
+  if (
+    eventType === "PAYMENT_SUCCESS_WEBHOOK" &&
+    orderId &&
+    env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+  ) {
+    const supabaseUrl = getSupabaseUrl(env);
+    const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY.trim();
+    await fetch(
+      `${supabaseUrl}/rest/v1/orders?gateway_order_id=eq.${encodeURIComponent(orderId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          payment_status: "paid",
+          gateway_payment_id: paymentId,
+          status: "confirmed",
+          updated_at: new Date().toISOString(),
+        }),
+      },
+    );
+  }
+
+  return jsonResponse({ ok: true, eventType, orderId });
+}
+
+export async function handlePaymentsRefund(request: Request, env: Env): Promise<Response> {
+  await requireAdminUser(request, env);
+  const cfg = getCashfreeConfig(env);
+  if (!cfg.configured) {
+    throw new ApiError(503, "Cashfree is not configured.");
+  }
+
+  const body = (await request.json().catch(() => null)) as {
+    order_id?: string;
+    refund_amount?: number;
+    refund_note?: string;
+  } | null;
+
+  const orderId = body?.order_id?.trim() ?? "";
+  const refundAmount = Number(body?.refund_amount ?? 0);
+  if (!orderId || !Number.isFinite(refundAmount) || refundAmount <= 0) {
+    throw new ApiError(400, "Valid order_id and positive refund_amount are required.");
+  }
+
+  const refundId = `ref_${Date.now()}`;
+  const cfRes = await fetch(`${cfg.baseUrl}/orders/${encodeURIComponent(orderId)}/refunds`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-version": cfg.apiVersion,
+      "x-client-id": cfg.appId,
+      "x-client-secret": cfg.secretKey,
+    },
+    body: JSON.stringify({
+      refund_id: refundId,
+      refund_amount: Number(refundAmount.toFixed(2)),
+      refund_note: body?.refund_note?.trim() || "Admin issued refund",
+    }),
+  });
+  const cfPayload = (await cfRes.json().catch(() => ({}))) as { message?: string };
+  if (!cfRes.ok) {
+    throw new ApiError(502, cfPayload.message || "Cashfree refund failed.");
+  }
+
+  return jsonResponse({ ok: true, refund: cfPayload });
+}
