@@ -65,6 +65,13 @@ export type Product = {
   revenue: number;
   rating: number;
   shopInventories?: ProductShopInventory[];
+  companyId?: string | null;
+  priorityRank?: number;
+  targetPetTypes?: string[];
+  targetLifeStages?: string[];
+  healthTags?: string[];
+  feedingKcalPer100g?: number | null;
+  feedingNotes?: string | null;
 };
 
 export type Banner = {
@@ -216,4 +223,121 @@ export type OrderRecord = {
   mobileNumber: string;
   deliveryTime: string;
   createdAt: string;
+};
+
+export type PetSpecies = "dog" | "cat" | "bird" | "rabbit" | "hamster";
+export type PetLifeStage = "puppy_kitten" | "adult" | "senior";
+export type PetActivityLevel = "low" | "moderate" | "high";
+
+export const PET_SPECIES_OPTIONS: Array<{ value: PetSpecies; label: string; emoji: string }> = [
+  { value: "dog", label: "Dog", emoji: "🐶" },
+  { value: "cat", label: "Cat", emoji: "🐱" },
+  { value: "bird", label: "Bird", emoji: "🦜" },
+  { value: "rabbit", label: "Rabbit", emoji: "🐰" },
+  { value: "hamster", label: "Hamster", emoji: "🐹" },
+];
+
+export const HEALTH_CONCERN_OPTIONS: Array<{ value: string; label: string; emoji: string }> = [
+  { value: "tick_flea", label: "Tick & Flea Prevention", emoji: "🛡️" },
+  { value: "sensitive_stomach", label: "Sensitive Stomach", emoji: "🥣" },
+  { value: "skin_coat", label: "Skin & Coat", emoji: "✨" },
+  { value: "immunity", label: "Immunity & Recovery", emoji: "💪" },
+  { value: "hydration", label: "Hydration & Urinary", emoji: "💧" },
+  { value: "dental", label: "Dental Care", emoji: "🦷" },
+  { value: "weight_care", label: "Weight Care", emoji: "⚖️" },
+];
+
+export type Company = {
+  id: string;
+  name: string;
+  slug: string;
+  logo_url: string | null;
+  logo_key: string | null;
+  description: string | null;
+  supported_pet_types: PetSpecies[];
+  priority_rank: number;
+  is_featured: boolean;
+  is_active: boolean;
+  product_count?: number;
+  matches_pet?: boolean;
+  top_products?: Array<{
+    id: string;
+    name: string;
+    brand: string | null;
+    price_inr: number;
+    discount: number | null;
+    images: string[] | null;
+    priority_rank: number | null;
+    weight?: string | null;
+  }>;
+};
+
+export type PetProfile = {
+  id: string;
+  user_id?: string;
+  pet_name: string;
+  pet_type: PetSpecies;
+  breed: string | null;
+  age_months: number | null;
+  life_stage: PetLifeStage;
+  weight_kg: number | null;
+  activity_level: PetActivityLevel;
+  health_concerns: string[];
+  avatar_url: string | null;
+  is_active_profile: boolean;
+  created_at?: string;
+  updated_at?: string;
+  is_guest?: boolean;
+};
+
+export type FeedingGuideline = {
+  id: string;
+  pet_type: PetSpecies;
+  life_stage: PetLifeStage | "all";
+  company_id: string | null;
+  product_id: string | null;
+  min_weight_kg: number;
+  max_weight_kg: number;
+  daily_grams_min: number;
+  daily_grams_max: number;
+  meals_per_day: number;
+  hydration_ml_hint: string | null;
+  notes: string | null;
+  priority_rank: number;
+  is_active: boolean;
+  company?: { id: string; name: string; slug: string } | null;
+  product?: { id: string; name: string } | null;
+};
+
+export type HealthGuideSymptom = {
+  id: string;
+  label: string;
+  weight: number;
+  is_red_flag: boolean;
+};
+
+export type PetHealthGuide = {
+  id: string;
+  slug: string;
+  title: string;
+  category:
+    | "fever"
+    | "ticks_fleas"
+    | "digestive"
+    | "skin_coat"
+    | "ears_eyes"
+    | "dehydration"
+    | "dental"
+    | "other";
+  pet_types: PetSpecies[];
+  severity_default: "monitor" | "vet_soon" | "urgent_vet";
+  normal_baseline: string | null;
+  how_to_check_steps: string[];
+  symptom_checklist: HealthGuideSymptom[];
+  home_care_tips: string[];
+  when_to_visit_vet: string[];
+  recommended_health_tags: string[];
+  priority_rank: number;
+  is_active: boolean;
+  updated_at?: string;
 };

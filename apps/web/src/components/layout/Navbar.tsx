@@ -5,6 +5,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFavorites } from "@/contexts/FavoritesContext";
 import { useCart } from "@/contexts/CartContext";
 import { CartIcon, HeartIcon, MenuIcon } from "@/components/common/Icons";
+import { HeaderPetProfileButton } from "@/components/care/HeaderPetProfileButton";
+import { PetProfileDrawer } from "@/components/care/PetProfileDrawer";
 import { CustomerSidebar } from "@/components/layout/CustomerSidebar";
 
 const links = [
@@ -114,8 +116,9 @@ export function Navbar(): JSX.Element {
             ))}
           </nav>
 
-          {/* Right: Icons + User */}
-          <div className="flex items-center gap-2">
+          {/* Right: Pet Profile Pill + Icons + User */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <HeaderPetProfileButton />
             <FavoritesBtn count={favorites.length} />
             <CartBtn count={itemCount} />
             {user ? (
@@ -148,6 +151,7 @@ export function Navbar(): JSX.Element {
       </motion.header>
 
       <CustomerSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <PetProfileDrawer />
 
       {/* Mobile sticky bottom navigation bar (hidden on /product/* where sticky CTA lives) */}
       {!location.pathname.startsWith("/product/") ? (

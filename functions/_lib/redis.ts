@@ -6,6 +6,11 @@ export const CACHE_KEYS = {
   categories: "thp:v1:catalog:categories",
   banners: "thp:v1:catalog:banners",
   petSpotlights: "thp:v1:catalog:pet-spotlights",
+  companies: "thp:v1:catalog:companies",
+  personalized: (sig: string) => `thp:v1:catalog:personalized:${sig}`,
+  personalizedIndex: "thp:v1:catalog:personalized:__index__",
+  careHub: (petType: string) => `thp:v1:catalog:care:${petType}`,
+  careHubIndex: "thp:v1:catalog:care:__index__",
   product: (id: string) => `thp:v1:product:${id}`,
   rateLimit: (route: string, identifier: string) => `thp:v1:ratelimit:${route}:${identifier}`,
 } as const;
@@ -48,6 +53,7 @@ export async function getOrSetCache<T>(
   key: string,
   ttlSeconds: number,
   fetcher: () => Promise<T>,
+  indexSetKey?: string,
 ): Promise<CacheResult<T>> {
   const redis = createRedisClient(env);
   if (!redis) {
@@ -77,6 +83,10 @@ export async function getOrSetCache<T>(
 
   try {
     await redis.set(key, freshValue, { ex: ttlSeconds });
+    if (indexSetKey) {
+      await redis.sadd(indexSetKey, key);
+      await redis.expire(indexSetKey, Math.max(ttlSeconds * 2, 1800));
+    }
   } catch (error) {
     console.warn(`[redis] cache write failed for ${key}:`, error);
   }
@@ -88,7 +98,7 @@ export async function getOrSetCache<T>(
 }
 
 /**
- * Targeted cache invalidation using explicit DEL on known keys (no KEYS * scans).
+ * Targeted cache invalidation using explicit DEL + tracked index sets (no KEYS * scans).
  */
 export async function invalidateCatalogCache(
   env: Env,
@@ -98,6 +108,9 @@ export async function invalidateCatalogCache(
     includeCategories?: boolean;
     includeBanners?: boolean;
     includePetSpotlights?: boolean;
+    includeCompanies?: boolean;
+    includePersonalized?: boolean;
+    includeCareHub?: boolean;
   },
 ): Promise<string[]> {
   const redis = createRedisClient(env);
@@ -112,7 +125,10 @@ export async function invalidateCatalogCache(
       !options.includeProducts &&
       !options.includeCategories &&
       !options.includeBanners &&
-      !options.includePetSpotlights);
+      !options.includePetSpotlights &&
+      !options.includeCompanies &&
+      !options.includePersonalized &&
+      !options.includeCareHub);
 
   if (includeAll || options.includeProducts || options.productId) {
     keysToDelete.add(CACHE_KEYS.products);
@@ -128,6 +144,43 @@ export async function invalidateCatalogCache(
   }
   if (includeAll || options?.includePetSpotlights) {
     keysToDelete.add(CACHE_KEYS.petSpotlights);
+  }
+  if (includeAll || options?.includeCompanies || options?.includeProducts || options?.productId) {
+    keysToDelete.add(CACHE_KEYS.companies);
+  }
+
+  if (
+    includeAll ||
+    options?.includePersonalized ||
+    options?.includeCompanies ||
+    options?.includeProducts ||
+    options?.productId
+  ) {
+    try {
+      const members = await redis.smembers(CACHE_KEYS.personalizedIndex);
+      if (Array.isArray(members)) {
+        for (const member of members) {
+          if (typeof member === "string" && member) keysToDelete.add(member);
+        }
+      }
+      keysToDelete.add(CACHE_KEYS.personalizedIndex);
+    } catch {
+      // Fail open
+    }
+  }
+
+  if (includeAll || options?.includeCareHub) {
+    try {
+      const members = await redis.smembers(CACHE_KEYS.careHubIndex);
+      if (Array.isArray(members)) {
+        for (const member of members) {
+          if (typeof member === "string" && member) keysToDelete.add(member);
+        }
+      }
+      keysToDelete.add(CACHE_KEYS.careHubIndex);
+    } catch {
+      // Fail open
+    }
   }
 
   const keys = Array.from(keysToDelete);

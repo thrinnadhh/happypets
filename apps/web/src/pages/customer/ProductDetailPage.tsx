@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageTransition } from "@/components/common/PageTransition";
 import { EmptyState } from "@/components/common/EmptyState";
+import { FeedingGuidePanel } from "@/components/care/FeedingGuidePanel";
 import { Navbar } from "@/components/layout/Navbar";
 import { ProductCard } from "@/components/products/ProductCard";
 import { FavoriteButton } from "@/components/products/FavoriteButton";
@@ -428,6 +429,26 @@ export function ProductDetailPage(): JSX.Element {
             </div>
           </section>
         ) : null}
+
+        {/* Compact Feeding Guide Accordion */}
+        <details className="card group p-4 sm:p-5">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-extrabold text-ink sm:text-base">
+            <span>🥣 Feeding Guide for {product.name}</span>
+            <span className="text-xs font-bold text-brand-700 transition-transform group-open:rotate-180">
+              ▼
+            </span>
+          </summary>
+          <div className="mt-4 border-t border-gray-100 pt-4">
+            <FeedingGuidePanel
+              compact
+              productId={product.id}
+              productCompanyId={product.companyId}
+              productName={product.name}
+              kcalPer100g={product.feedingKcalPer100g}
+              productNotes={product.feedingNotes}
+            />
+          </div>
+        </details>
 
         {/* Smart Sliding-Window Recommendations */}
         {smartRecommendations.items.length ? (

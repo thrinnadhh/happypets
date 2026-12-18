@@ -1,6 +1,13 @@
 import { compressImageToWebp } from "./imageCompression";
 
-export type MediaFolder = "products" | "categories" | "banners" | "services" | "pets" | "mascots";
+export type MediaFolder =
+  | "products"
+  | "categories"
+  | "banners"
+  | "services"
+  | "pets"
+  | "mascots"
+  | "companies";
 
 export interface MediaUploadResponse {
   url: string;
@@ -78,6 +85,9 @@ export async function invalidateCatalogCacheApi(
     includeCategories?: boolean;
     includeBanners?: boolean;
     includePetSpotlights?: boolean;
+    includeCompanies?: boolean;
+    includePersonalized?: boolean;
+    includeCareHub?: boolean;
   },
 ): Promise<void> {
   await fetch("/api/catalog/invalidate", {

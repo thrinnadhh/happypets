@@ -23,13 +23,18 @@ import {
 import { CACHE_KEYS, checkRateLimit, getOrSetCache, invalidateCatalogCache } from "../functions/_lib/redis";
 import { withSecurityHeaders } from "../functions/_lib/security";
 import {
+  adminSupabaseRequest,
+  fetchPersonalizedCatalogPayload,
   fetchPetSpotlightForAdmin,
   fetchPublicBannersPayload,
+  fetchPublicCareHubPayload,
   fetchPublicCategoriesPayload,
+  fetchPublicCompaniesPayload,
   fetchPublicPetSpotlightsPayload,
   fetchPublicProductByIdPayload,
   fetchPublicProductsPayload,
   updatePetSpotlightWithAdminToken,
+  type PublicCompanyRow,
 } from "../functions/_lib/supabase";
 
 export interface WorkerEnv extends BaseEnv {
@@ -72,6 +77,8 @@ async function purgeEdgeCatalogCache(origin: string, productId?: string): Promis
     "/api/catalog/categories",
     "/api/catalog/banners",
     "/api/catalog/pet-spotlights",
+    "/api/catalog/companies",
+    "/api/catalog/care-hub",
     ...(productId ? [`/api/catalog/products/${encodeURIComponent(productId)}`] : []),
   ];
   await Promise.all(paths.map((p) => edgeCache.delete(new Request(`${origin}${p}`, { method: "GET" }))));
@@ -313,6 +320,321 @@ export default {
           });
         }
 
+        if (pathname === "/api/catalog/companies" && request.method === "GET") {
+          return await serveWithEdgeCache(request, ctx, async () => {
+            const result = await getOrSetCache(env, CACHE_KEYS.companies, 600, () =>
+              fetchPublicCompaniesPayload(env),
+            );
+            return jsonResponse(result.value, 200, {
+              "X-Cache": result.cacheStatus,
+              "Cache-Control": "public, max-age=60, s-maxage=600",
+            });
+          });
+        }
+
+        if (pathname === "/api/catalog/personalized" && request.method === "GET") {
+          const petTypeRaw = (url.searchParams.get("petType") ?? "").trim().toLowerCase();
+          const lifeStageRaw = (url.searchParams.get("lifeStage") ?? "").trim().toLowerCase();
+          const concernsRaw = (url.searchParams.get("concerns") ?? "")
+            .split(",")
+            .map((c) => c.trim().toLowerCase())
+            .filter(Boolean)
+            .sort();
+          const validPetTypes = new Set(["dog", "cat", "bird", "rabbit", "hamster"]);
+          const validStages = new Set(["puppy_kitten", "adult", "senior", "all"]);
+          const petType = validPetTypes.has(petTypeRaw) ? petTypeRaw : null;
+          const lifeStage = validStages.has(lifeStageRaw) ? lifeStageRaw : null;
+          const sig = `${petType ?? "all"}:${lifeStage ?? "all"}:${concernsRaw.join(".") || "none"}`;
+
+          const result = await getOrSetCache(
+            env,
+            CACHE_KEYS.personalized(sig),
+            300,
+            () => fetchPersonalizedCatalogPayload(env, { petType, lifeStage, concerns: concernsRaw }),
+            CACHE_KEYS.personalizedIndex,
+          );
+          return jsonResponse(result.value, 200, {
+            "X-Cache": result.cacheStatus,
+            "Cache-Control": "public, max-age=30, s-maxage=120",
+          });
+        }
+
+        if (pathname === "/api/catalog/care-hub" && request.method === "GET") {
+          const petTypeRaw = (url.searchParams.get("petType") ?? "").trim().toLowerCase();
+          const validPetTypes = new Set(["dog", "cat", "bird", "rabbit", "hamster"]);
+          const petType = validPetTypes.has(petTypeRaw) ? petTypeRaw : null;
+          const cacheKey = CACHE_KEYS.careHub(petType ?? "all");
+
+          const result = await getOrSetCache(
+            env,
+            cacheKey,
+            600,
+            () => fetchPublicCareHubPayload(env, petType),
+            CACHE_KEYS.careHubIndex,
+          );
+          return jsonResponse(result.value, 200, {
+            "X-Cache": result.cacheStatus,
+            "Cache-Control": "public, max-age=60, s-maxage=600",
+          });
+        }
+
+        if (pathname === "/api/admin/companies" && request.method === "POST") {
+          const admin = await requireAdminUser(request, env);
+          const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+          if (!body || typeof body.name !== "string" || !body.name.trim()) {
+            throw new ApiError(400, "Company name is required.");
+          }
+          const name = body.name.trim();
+          const slug =
+            typeof body.slug === "string" && body.slug.trim()
+              ? body.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-")
+              : name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+          const payload = {
+            name,
+            slug,
+            logo_url: typeof body.logo_url === "string" && body.logo_url.trim() ? body.logo_url.trim() : null,
+            logo_key: typeof body.logo_key === "string" && body.logo_key.trim() ? body.logo_key.trim() : null,
+            description:
+              typeof body.description === "string" && body.description.trim() ? body.description.trim() : null,
+            supported_pet_types: Array.isArray(body.supported_pet_types)
+              ? body.supported_pet_types.filter((t): t is string => typeof t === "string")
+              : ["dog", "cat"],
+            priority_rank: Number.isFinite(Number(body.priority_rank)) ? Math.round(Number(body.priority_rank)) : 100,
+            is_featured: Boolean(body.is_featured),
+            is_active: body.is_active !== false,
+          };
+          const created = await adminSupabaseRequest<PublicCompanyRow[]>(
+            env,
+            admin.accessToken,
+            "companies",
+            {
+              method: "POST",
+              headers: { Prefer: "return=representation" },
+              body: JSON.stringify(payload),
+            },
+          );
+          await invalidateCatalogCache(env, { includeCompanies: true, includePersonalized: true });
+          await purgeEdgeCatalogCache(url.origin);
+          return jsonResponse({ company: created[0] ?? null }, 201);
+        }
+
+        if (pathname.startsWith("/api/admin/companies/") && request.method === "PUT") {
+          const admin = await requireAdminUser(request, env);
+          const id = decodeURIComponent(pathname.slice("/api/admin/companies/".length)).trim();
+          if (!id || id.includes("/")) throw new ApiError(400, "Invalid company id.");
+          const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+          if (!body) throw new ApiError(400, "Invalid JSON payload.");
+
+          const existingRows = await adminSupabaseRequest<PublicCompanyRow[]>(
+            env,
+            admin.accessToken,
+            `companies?select=id,logo_key&id=eq.${encodeURIComponent(id)}&limit=1`,
+          );
+          const oldLogoKey = existingRows[0]?.logo_key?.trim() || null;
+
+          const patch: Record<string, unknown> = {};
+          if (typeof body.name === "string" && body.name.trim()) patch.name = body.name.trim();
+          if (typeof body.slug === "string" && body.slug.trim()) {
+            patch.slug = body.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+          }
+          if ("logo_url" in body) {
+            patch.logo_url = typeof body.logo_url === "string" && body.logo_url.trim() ? body.logo_url.trim() : null;
+          }
+          if ("logo_key" in body) {
+            patch.logo_key =
+              patch.logo_url && typeof body.logo_key === "string" && body.logo_key.trim()
+                ? body.logo_key.trim()
+                : null;
+          }
+          if ("description" in body) {
+            patch.description =
+              typeof body.description === "string" && body.description.trim() ? body.description.trim() : null;
+          }
+          if (Array.isArray(body.supported_pet_types)) {
+            patch.supported_pet_types = body.supported_pet_types.filter((t): t is string => typeof t === "string");
+          }
+          if (Number.isFinite(Number(body.priority_rank))) {
+            patch.priority_rank = Math.round(Number(body.priority_rank));
+          }
+          if (typeof body.is_featured === "boolean") patch.is_featured = body.is_featured;
+          if (typeof body.is_active === "boolean") patch.is_active = body.is_active;
+
+          const updated = await adminSupabaseRequest<PublicCompanyRow[]>(
+            env,
+            admin.accessToken,
+            `companies?id=eq.${encodeURIComponent(id)}`,
+            {
+              method: "PATCH",
+              headers: { Prefer: "return=representation" },
+              body: JSON.stringify(patch),
+            },
+          );
+          await invalidateCatalogCache(env, { includeCompanies: true, includePersonalized: true, includeProducts: true });
+          await purgeEdgeCatalogCache(url.origin);
+
+          const nextLogoKey = "logo_key" in patch ? (patch.logo_key as string | null) : oldLogoKey;
+          if (oldLogoKey && oldLogoKey !== nextLogoKey && env.MEDIA_BUCKET) {
+            await env.MEDIA_BUCKET.delete(oldLogoKey).catch(() => undefined);
+          }
+
+          return jsonResponse({ company: updated[0] ?? null });
+        }
+
+        if (pathname.startsWith("/api/admin/companies/") && request.method === "DELETE") {
+          const admin = await requireAdminUser(request, env);
+          const id = decodeURIComponent(pathname.slice("/api/admin/companies/".length)).trim();
+          if (!id || id.includes("/")) throw new ApiError(400, "Invalid company id.");
+
+          const existingRows = await adminSupabaseRequest<PublicCompanyRow[]>(
+            env,
+            admin.accessToken,
+            `companies?select=id,logo_key&id=eq.${encodeURIComponent(id)}&limit=1`,
+          );
+          const oldLogoKey = existingRows[0]?.logo_key?.trim() || null;
+
+          await adminSupabaseRequest<void>(
+            env,
+            admin.accessToken,
+            `companies?id=eq.${encodeURIComponent(id)}`,
+            { method: "DELETE" },
+          );
+          await invalidateCatalogCache(env, { includeCompanies: true, includePersonalized: true, includeProducts: true });
+          await purgeEdgeCatalogCache(url.origin);
+
+          if (oldLogoKey && env.MEDIA_BUCKET) {
+            await env.MEDIA_BUCKET.delete(oldLogoKey).catch(() => undefined);
+          }
+
+          return jsonResponse({ deleted: true, id });
+        }
+
+        if (pathname === "/api/admin/rankings" && request.method === "PUT") {
+          const admin = await requireAdminUser(request, env);
+          const body = (await request.json().catch(() => null)) as {
+            companies?: Array<{ id: string; priority_rank: number; is_featured?: boolean }>;
+            products?: Array<{
+              id: string;
+              priority_rank?: number;
+              company_id?: string | null;
+              target_pet_types?: string[];
+              target_life_stages?: string[];
+              health_tags?: string[];
+              feeding_kcal_per_100g?: number | null;
+              feeding_notes?: string | null;
+            }>;
+          } | null;
+          if (!body) throw new ApiError(400, "Invalid JSON payload.");
+
+          let updatedCompanies = 0;
+          let updatedProducts = 0;
+
+          if (Array.isArray(body.companies)) {
+            await Promise.all(
+              body.companies.map(async (item) => {
+                if (!item.id || !Number.isFinite(Number(item.priority_rank))) return;
+                const patch: Record<string, unknown> = { priority_rank: Math.round(Number(item.priority_rank)) };
+                if (typeof item.is_featured === "boolean") patch.is_featured = item.is_featured;
+                await adminSupabaseRequest(
+                  env,
+                  admin.accessToken,
+                  `companies?id=eq.${encodeURIComponent(item.id)}`,
+                  { method: "PATCH", body: JSON.stringify(patch) },
+                );
+                updatedCompanies += 1;
+              }),
+            );
+          }
+
+          if (Array.isArray(body.products)) {
+            await Promise.all(
+              body.products.map(async (item) => {
+                if (!item.id) return;
+                const patch: Record<string, unknown> = {};
+                if (Number.isFinite(Number(item.priority_rank))) {
+                  patch.priority_rank = Math.round(Number(item.priority_rank));
+                }
+                if ("company_id" in item) patch.company_id = item.company_id || null;
+                if (Array.isArray(item.target_pet_types)) patch.target_pet_types = item.target_pet_types;
+                if (Array.isArray(item.target_life_stages)) patch.target_life_stages = item.target_life_stages;
+                if (Array.isArray(item.health_tags)) patch.health_tags = item.health_tags;
+                if ("feeding_kcal_per_100g" in item) {
+                  patch.feeding_kcal_per_100g = item.feeding_kcal_per_100g;
+                }
+                if ("feeding_notes" in item) patch.feeding_notes = item.feeding_notes;
+                if (!Object.keys(patch).length) return;
+                await adminSupabaseRequest(
+                  env,
+                  admin.accessToken,
+                  `products?id=eq.${encodeURIComponent(item.id)}`,
+                  { method: "PATCH", body: JSON.stringify(patch) },
+                );
+                updatedProducts += 1;
+              }),
+            );
+          }
+
+          await invalidateCatalogCache(env, {
+            includeCompanies: true,
+            includeProducts: true,
+            includePersonalized: true,
+          });
+          await purgeEdgeCatalogCache(url.origin);
+          return jsonResponse({ updatedCompanies, updatedProducts });
+        }
+
+        if (pathname === "/api/admin/pet-profiles" && request.method === "GET") {
+          const admin = await requireAdminUser(request, env);
+          const rows = await adminSupabaseRequest<
+            Array<{
+              id: string;
+              user_id: string;
+              pet_name: string;
+              pet_type: string;
+              breed: string | null;
+              age_months: number | null;
+              life_stage: string;
+              weight_kg: number | null;
+              activity_level: string;
+              health_concerns: string[];
+              is_active_profile: boolean;
+              created_at: string;
+              updated_at: string;
+            }>
+          >(
+            env,
+            admin.accessToken,
+            "pet_profiles?select=id,user_id,pet_name,pet_type,breed,age_months,life_stage,weight_kg,activity_level,health_concerns,is_active_profile,created_at,updated_at&order=updated_at.desc&limit=500",
+          );
+
+          const byPetType: Record<string, number> = {};
+          const breedCounts: Record<string, number> = {};
+          const concernCounts: Record<string, number> = {};
+          for (const r of rows) {
+            byPetType[r.pet_type] = (byPetType[r.pet_type] ?? 0) + 1;
+            const b = r.breed?.trim();
+            if (b) breedCounts[b] = (breedCounts[b] ?? 0) + 1;
+            for (const c of r.health_concerns ?? []) {
+              concernCounts[c] = (concernCounts[c] ?? 0) + 1;
+            }
+          }
+          const topBreeds = Object.entries(breedCounts)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 8)
+            .map(([name, count]) => ({ name, count }));
+          const topConcerns = Object.entries(concernCounts)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 8)
+            .map(([name, count]) => ({ name, count }));
+
+          return jsonResponse({
+            total: rows.length,
+            byPetType,
+            topBreeds,
+            topConcerns,
+            profiles: rows,
+          });
+        }
+
         if (pathname.startsWith("/api/admin/pet-spotlights/") && request.method === "PUT") {
           const admin = await requireAdminUser(request, env);
           const slotKey = decodeURIComponent(
@@ -392,6 +714,9 @@ export default {
             includeCategories?: boolean;
             includeBanners?: boolean;
             includePetSpotlights?: boolean;
+            includeCompanies?: boolean;
+            includePersonalized?: boolean;
+            includeCareHub?: boolean;
           };
           const invalidated = await invalidateCatalogCache(env, body);
           await purgeEdgeCatalogCache(url.origin, body.productId);

@@ -103,6 +103,13 @@ type SupabaseProductRow = {
   rating?: number | null;
   display_section?: Product["displaySection"] | null;
   position?: number | null;
+  company_id?: string | null;
+  priority_rank?: number | null;
+  target_pet_types?: string[] | null;
+  target_life_stages?: string[] | null;
+  health_tags?: string[] | null;
+  feeding_kcal_per_100g?: number | null;
+  feeding_notes?: string | null;
   category?: SupabaseCategoryJoin | SupabaseCategoryJoin[];
 };
 
@@ -533,6 +540,13 @@ function mapRowToProduct(row: SupabaseProductRow): Product {
     soldCount: row.sold_count ?? 0,
     revenue: Number(row.revenue ?? 0),
     rating: Number(row.rating ?? 4.8),
+    companyId: row.company_id ?? null,
+    priorityRank: typeof row.priority_rank === "number" ? row.priority_rank : 100,
+    targetPetTypes: Array.isArray(row.target_pet_types) ? row.target_pet_types : undefined,
+    targetLifeStages: Array.isArray(row.target_life_stages) ? row.target_life_stages : undefined,
+    healthTags: Array.isArray(row.health_tags) ? row.health_tags : undefined,
+    feedingKcalPer100g: row.feeding_kcal_per_100g == null ? null : Number(row.feeding_kcal_per_100g),
+    feedingNotes: row.feeding_notes ?? null,
   };
 }
 

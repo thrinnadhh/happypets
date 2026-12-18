@@ -7,6 +7,9 @@ import { Navbar } from "@/components/layout/Navbar";
 import { HeroPetOverlay, HomepagePetStage, WalkingPetTreatsStrip } from "@/components/pet-stage/HomepagePetStage";
 import { ProductCard } from "@/components/products/ProductCard";
 import { useCatalog } from "@/contexts/CatalogContext";
+import { usePetProfile } from "@/contexts/PetProfileContext";
+import { fetchPublicCompanies } from "@/lib/careHub";
+import type { Company } from "@/types";
 import {
   getCategoryLabel,
   getCategoryPath,
@@ -220,7 +223,16 @@ function BannerSlider({
 export function CustomerHomePage(): JSX.Element {
   const navigate = useNavigate();
   const { products, loading } = useCatalog();
+  const {
+    activePet,
+    personalizedFeed,
+    browsingAllPets,
+    browseAllPets,
+    resumePersonalization,
+    openDrawer,
+  } = usePetProfile();
   const [banners, setBanners] = useState<Banner[]>([]);
+  const [publicCompanies, setPublicCompanies] = useState<Company[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [tossTrigger, setTossTrigger] = useState(0);
 
@@ -235,7 +247,24 @@ export function CustomerHomePage(): JSX.Element {
       try { setBanners(await fetchBannersFromSupabase()); }
       catch { setBanners([]); }
     })();
+    void fetchPublicCompanies().then(setPublicCompanies).catch(() => setPublicCompanies([]));
   }, []);
+
+  const rankedCompanies = useMemo(() => {
+    if (activePet && !browsingAllPets && personalizedFeed?.companies?.length) {
+      return personalizedFeed.companies.slice(0, 12);
+    }
+    return publicCompanies.slice(0, 12);
+  }, [activePet, browsingAllPets, personalizedFeed?.companies, publicCompanies]);
+
+  const personalizedProducts = useMemo(() => {
+    if (!activePet || browsingAllPets || !personalizedFeed?.products?.length) return [];
+    const byId = new Map(products.map((p) => [p.id, p]));
+    return personalizedFeed.products
+      .map((row) => byId.get(row.id))
+      .filter((p): p is Product => Boolean(p))
+      .slice(0, 10);
+  }, [activePet, browsingAllPets, personalizedFeed?.products, products]);
 
   const sortedBanners = useMemo(
     () =>
@@ -423,12 +452,134 @@ export function CustomerHomePage(): JSX.Element {
 
         <CategoryChips />
 
+        {/* Pet Care Hub Quick Strip */}
+        <section className="grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => openDrawer("feeding")}
+            className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-white p-3.5 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-card"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-xl">
+                🥣
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-extrabold text-ink">
+                  {activePet && !browsingAllPets
+                    ? `${activePet.pet_name}'s Daily Feeding Guide`
+                    : "Daily Feeding Guidelines"}
+                </p>
+                <p className="truncate text-xs text-muted">
+                  Portions in grams, meals/day &amp; hydration targets
+                </p>
+              </div>
+            </div>
+            <span className="shrink-0 text-sm font-bold text-emerald-700">→</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openDrawer("health")}
+            className="flex items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 to-white p-3.5 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-card"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-xl">
+                🩺
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-extrabold text-ink">
+                  Quick Health Check (Fever, Ticks &amp; More)
+                </p>
+                <p className="truncate text-xs text-muted">
+                  Baseline temps, tick check spots &amp; red-flag vet alerts
+                </p>
+              </div>
+            </div>
+            <span className="shrink-0 text-sm font-bold text-sky-700">→</span>
+          </button>
+        </section>
+
+        {/* Admin-Ranked Featured Companies */}
+        {rankedCompanies.length > 0 && (
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-ink">
+                {activePet && !browsingAllPets
+                  ? `Top Ranked Brands for ${activePet.pet_name}`
+                  : "Featured Brands"}
+              </h2>
+              {activePet &&
+                (browsingAllPets ? (
+                  <button
+                    type="button"
+                    onClick={resumePersonalization}
+                    className="text-xs font-bold text-brand-700 hover:underline"
+                  >
+                    Personalize for {activePet.pet_name}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={browseAllPets}
+                    className="text-xs font-semibold text-muted hover:text-ink hover:underline"
+                  >
+                    Browse All Pets
+                  </button>
+                ))}
+            </div>
+            <div className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 no-scrollbar">
+              {rankedCompanies.map((company) => (
+                <button
+                  key={company.id}
+                  type="button"
+                  onClick={() => setSearchQuery(company.name)}
+                  className="flex shrink-0 snap-start items-center gap-2.5 rounded-2xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm transition hover:border-brand-300 hover:bg-brand-50/40"
+                >
+                  {company.logo_url ? (
+                    <img
+                      src={company.logo_url}
+                      alt={company.name}
+                      className="h-8 w-8 rounded-lg bg-gray-50 object-contain p-0.5"
+                    />
+                  ) : (
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-100 text-xs font-extrabold text-brand-800">
+                      {company.name.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
+                  <div className="text-left">
+                    <p className="whitespace-nowrap text-xs font-extrabold text-ink">{company.name}</p>
+                    <p className="text-[10px] text-muted">{company.product_count ?? 0} items</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
         <WalkingPetTreatsStrip />
 
         {loading ? (
           <Loader label="Loading storefront…" />
         ) : (
           <>
+            {activePet && !browsingAllPets && personalizedProducts.length > 0 && (
+              <ProductRail
+                title={`${activePet.pet_name}'s Top Picks`}
+                emoji="🎯"
+                description={`Ranked for your ${activePet.pet_type}${activePet.breed ? ` (${activePet.breed})` : ""} using store priority rankings`}
+                products={personalizedProducts}
+                cta={
+                  <button
+                    type="button"
+                    onClick={browseAllPets}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    Browse All Pets
+                  </button>
+                }
+              />
+            )}
+
             <ProductRail
               title="Trending Now"
               emoji="🔥"

@@ -76,6 +76,29 @@ const AdminProductRequestsPage = lazy(() =>
 const AdminProductsPage = lazy(() =>
   import("@/pages/admin/ProductsPage").then((m) => ({ default: m.AdminProductsPage })),
 );
+const AdminCompaniesRankingsPage = lazy(() =>
+  import("@/pages/admin/CompaniesRankingsPage").then((m) => ({
+    default: m.AdminCompaniesRankingsPage,
+  })),
+);
+const AdminFeedingGuidelinesPage = lazy(() =>
+  import("@/pages/admin/FeedingGuidelinesPage").then((m) => ({
+    default: m.AdminFeedingGuidelinesPage,
+  })),
+);
+const AdminHealthGuidesPage = lazy(() =>
+  import("@/pages/admin/HealthGuidesPage").then((m) => ({
+    default: m.AdminHealthGuidesPage,
+  })),
+);
+const AdminPetProfilesOverviewPage = lazy(() =>
+  import("@/pages/admin/PetProfilesOverviewPage").then((m) => ({
+    default: m.AdminPetProfilesOverviewPage,
+  })),
+);
+const PetCareHubPage = lazy(() =>
+  import("@/pages/customer/PetCareHubPage").then((m) => ({ default: m.PetCareHubPage })),
+);
 const SuperAdminAdminsPage = lazy(() =>
   import("@/pages/superadmin/AdminsPage").then((m) => ({ default: m.SuperAdminAdminsPage })),
 );
@@ -132,6 +155,7 @@ export default function App(): JSX.Element {
           }
         />
         <Route path="/customer/home" element={<CustomerHomePage />} />
+        <Route path="/pet-care" element={<PetCareHubPage />} />
         <Route path="/customer/history" element={<HistoryPage />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/customer/appointments" element={<AppointmentsPage />} />
@@ -161,6 +185,46 @@ export default function App(): JSX.Element {
           element={
             <ProtectedRoute allowedRoles={["admin"]} requireApproved>
               <AdminProductsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/companies"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]} requireApproved>
+              <AdminCompaniesRankingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/rankings"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]} requireApproved>
+              <AdminCompaniesRankingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/feeding-guidelines"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]} requireApproved>
+              <AdminFeedingGuidelinesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/health-guides"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]} requireApproved>
+              <AdminHealthGuidesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/pet-profiles"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]} requireApproved>
+              <AdminPetProfilesOverviewPage />
             </ProtectedRoute>
           }
         />
