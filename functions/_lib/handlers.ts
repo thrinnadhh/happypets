@@ -602,3 +602,53 @@ export async function handlePaymentsRefund(request: Request, env: Env): Promise<
 
   return jsonResponse({ ok: true, refund: cfPayload });
 }
+
+const ALLOWED_ANALYTICS_EVENTS = new Set([
+  "page_view",
+  "add_to_cart",
+  "checkout_started",
+  "checkout_completed",
+  "checkout_abandoned",
+]);
+
+export async function handleRecordAnalyticsEvent(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json().catch(() => null)) as {
+    event_name?: string;
+    session_id?: string;
+    page_path?: string;
+    metadata?: Record<string, unknown>;
+  } | null;
+
+  const eventName = String(body?.event_name ?? "").trim();
+  const sessionId = String(body?.session_id ?? "").trim().slice(0, 128);
+
+  if (!ALLOWED_ANALYTICS_EVENTS.has(eventName) || sessionId.length < 6) {
+    return jsonResponse({ ok: false, error: "Invalid analytics event payload." }, 400);
+  }
+
+  const supabaseUrl = getSupabaseUrl(env);
+  const anonKey = getSupabaseAnonKey(env);
+  const pagePath = typeof body?.page_path === "string" ? body.page_path.slice(0, 240) : null;
+  const metadata =
+    body?.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)
+      ? body.metadata
+      : {};
+
+  await fetch(`${supabaseUrl}/rest/v1/storefront_analytics_events`, {
+    method: "POST",
+    headers: {
+      apikey: anonKey,
+      Authorization: `Bearer ${anonKey}`,
+      "Content-Type": "application/json",
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify({
+      session_id: sessionId,
+      event_name: eventName,
+      page_path: pagePath,
+      metadata,
+    }),
+  }).catch(() => undefined);
+
+  return jsonResponse({ ok: true }, 202);
+}

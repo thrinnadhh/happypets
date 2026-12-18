@@ -601,6 +601,7 @@ export function CartPage(): JSX.Element {
         destinationLng: deliveryQuote.destinationLng,
       });
       checkoutCompletedRef.current = true;
+      trackEvent("checkout_completed", { total: payableTotal });
       navigate("/customer/home");
     } catch (issue) {
       const result = mapCheckoutIssue(issue);

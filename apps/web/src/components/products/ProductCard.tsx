@@ -6,6 +6,7 @@ import { StarIcon } from "@/components/common/Icons";
 import { useCart } from "@/contexts/CartContext";
 import { getCategoryLabel, productTagLabels, productTagStyles, sortTags } from "@/data/catalog";
 import { calculateDiscountedPrice, formatInr, isProductExpired } from "@/lib/commerce";
+import { trackEvent } from "@/lib/analytics.js";
 import { Product } from "@/types";
 
 export function ProductCard({ product }: { product: Product }): JSX.Element {
@@ -28,6 +29,7 @@ export function ProductCard({ product }: { product: Product }): JSX.Element {
     setAdding(true);
     try {
       await addToCart(product.id, 1);
+      trackEvent("add_to_cart", { product_id: product.id, product_name: product.name, price: discountedPrice });
     } finally {
       setAdding(false);
     }

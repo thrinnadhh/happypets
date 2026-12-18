@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
+import { FunnelAnalyticsCard } from "@/components/admin/FunnelAnalyticsCard";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -170,6 +171,8 @@ export function AdminDashboardPage(): JSX.Element {
               ))}
             </div>
           </section>
+
+          <FunnelAnalyticsCard />
 
           <section className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
             <div className="card p-6">

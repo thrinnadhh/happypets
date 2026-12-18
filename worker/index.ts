@@ -8,6 +8,7 @@ import {
   handlePaymentsRefund,
   handlePaymentsVerifyOrder,
   handlePaymentsWebhook,
+  handleRecordAnalyticsEvent,
   handleSendWhatsAppOtp,
   handleStorageStats,
   handleVerifyWhatsAppOtp,
@@ -237,6 +238,10 @@ export default {
 
           if (pathname === "/api/payments/refund" && request.method === "POST") {
             return await handlePaymentsRefund(request, env);
+          }
+
+          if (pathname === "/api/analytics/event" && request.method === "POST") {
+            return await handleRecordAnalyticsEvent(request, env);
           }
 
         if (pathname === "/api/catalog/products" && request.method === "GET") {
