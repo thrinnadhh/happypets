@@ -18,7 +18,17 @@ interface StorageStatsResponse {
     usedBytes: number;
     fileCount: number;
     limitBytes: number;
+    availableBytes: number;
     usagePercent: number;
+  };
+  supabase?: {
+    configured: boolean;
+    storageUsedBytes: number;
+    storageFileCount: number;
+    storageLimitBytes: number;
+    storageAvailableBytes: number;
+    dbLimitBytes: number;
+    totalRows: number;
   };
   tables: Record<string, number | null>;
 }
@@ -35,29 +45,35 @@ export function AdminDashboardPage(): JSX.Element {
   const { user } = useAuth();
   const [metrics, setMetrics] = useState<AdminDashboardMetrics | null>(null);
   const [storageStats, setStorageStats] = useState<StorageStatsResponse | null>(null);
+  const [loadingStorage, setLoadingStorage] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchTarget, setSearchTarget] = useState<"/admin/products" | "/admin/orders" | "/admin/requests" | "/admin/grooming">("/admin/products");
+
+  const loadStorageStats = async (): Promise<void> => {
+    setLoadingStorage(true);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      const res = await fetch("/api/admin/storage-stats", {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (res.ok) {
+        setStorageStats((await res.json()) as StorageStatsResponse);
+      }
+    } catch {
+      // Ignore when running without Worker API
+    } finally {
+      setLoadingStorage(false);
+    }
+  };
 
   useEffect(() => {
     void fetchAdminDashboardMetricsFromSupabase()
       .then(setMetrics)
       .catch(() => setMetrics(null));
-
-    void (async () => {
-      try {
-        const { data } = await supabase.auth.getSession();
-        const token = data.session?.access_token;
-        if (!token) return;
-        const res = await fetch("/api/admin/storage-stats", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          setStorageStats((await res.json()) as StorageStatsResponse);
-        }
-      } catch {
-        // Ignore when running without Worker API
-      }
-    })();
+    void loadStorageStats();
   }, []);
 
   const handleDashboardSearch = (event: FormEvent<HTMLFormElement>): void => {
@@ -181,20 +197,82 @@ export function AdminDashboardPage(): JSX.Element {
                     {user?.approved ? "✅ Approved Admin" : "⏳ Pending Approval"}
                   </p>
                 </div>
-                <div className="rounded-xl bg-gray-50 p-4">
-                  <p className="text-xs text-muted">R2 Media &amp; DB Quota</p>
+                <div className="rounded-xl bg-gray-50 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold uppercase tracking-widest text-muted">
+                      Inline Storage Counter
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void loadStorageStats()}
+                      disabled={loadingStorage}
+                      className="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-bold text-ink hover:bg-gray-100 disabled:opacity-50"
+                    >
+                      {loadingStorage ? "Refreshing…" : "↻ Refresh"}
+                    </button>
+                  </div>
+
                   {storageStats ? (
-                    <div className="mt-2 space-y-1 text-xs text-muted">
-                      <p className="font-bold text-ink">
-                        R2: {formatBytes(storageStats.r2.usedBytes)} / 10 GB ({storageStats.r2.fileCount} files · {storageStats.r2.usagePercent}%)
-                      </p>
-                      <p>
-                        Orders: {storageStats.tables.orders ?? "—"} · POS Bills: {storageStats.tables.pos_bills ?? "—"} · Spotlights: {storageStats.tables.homepage_pet_spotlights ?? "—"}
-                      </p>
+                    <div className="space-y-3 text-xs">
+                      {/* Cloudflare R2 Bar */}
+                      <div>
+                        <div className="flex items-center justify-between font-semibold text-ink">
+                          <span>Cloudflare R2 (Media)</span>
+                          <span className="text-brand-700">{storageStats.r2.usagePercent}% used</span>
+                        </div>
+                        <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-gray-200">
+                          <div
+                            className="h-full rounded-full bg-brand-500 transition-all"
+                            style={{
+                              width: `${Math.max(
+                                Math.min(100, storageStats.r2.usagePercent),
+                                storageStats.r2.usedBytes > 0 ? 2 : 0,
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted">
+                          Used: {formatBytes(storageStats.r2.usedBytes)} ({storageStats.r2.fileCount} files) · Available:{" "}
+                          {formatBytes(storageStats.r2.availableBytes)} of {formatBytes(storageStats.r2.limitBytes)}
+                        </p>
+                      </div>
+
+                      {/* Supabase Storage & DB Bar */}
+                      {storageStats.supabase ? (
+                        <div>
+                          <div className="flex items-center justify-between font-semibold text-ink">
+                            <span>Supabase Storage &amp; DB</span>
+                            <span className="text-emerald-700">
+                              {storageStats.supabase.totalRows} DB rows
+                            </span>
+                          </div>
+                          <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-gray-200">
+                            <div
+                              className="h-full rounded-full bg-emerald-500 transition-all"
+                              style={{
+                                width: `${Math.max(
+                                  Math.min(
+                                    100,
+                                    (storageStats.supabase.storageUsedBytes /
+                                      storageStats.supabase.storageLimitBytes) *
+                                      100,
+                                  ),
+                                  storageStats.supabase.storageUsedBytes > 0 ? 2 : 0,
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                          <p className="mt-1 text-[11px] text-muted">
+                            Storage: {formatBytes(storageStats.supabase.storageUsedBytes)} ({storageStats.supabase.storageFileCount} files) of{" "}
+                            {formatBytes(storageStats.supabase.storageLimitBytes)} · DB Quota:{" "}
+                            {formatBytes(storageStats.supabase.dbLimitBytes)}
+                          </p>
+                        </div>
+                      ) : null}
                     </div>
                   ) : (
-                    <p className="mt-2 text-xs leading-6 text-muted">
-                      Admin access includes Products, Billing Counter, Orders, Product Requests, Grooming, Banners, Pet Showcase, Coupons, and Delivery.
+                    <p className="text-xs leading-6 text-muted">
+                      Loading live R2 &amp; Supabase storage usage…
                     </p>
                   )}
                 </div>

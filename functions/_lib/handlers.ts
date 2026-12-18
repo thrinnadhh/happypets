@@ -13,6 +13,8 @@ import {
 } from "./whatsapp";
 
 const R2_FREE_TIER_BYTES = 10 * 1024 * 1024 * 1024;
+const SUPABASE_STORAGE_FREE_BYTES = 1 * 1024 * 1024 * 1024;
+const SUPABASE_DB_FREE_BYTES = 500 * 1024 * 1024;
 
 function requireServiceKey(env: Env): string {
   const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -71,6 +73,46 @@ export async function handleStorageStats(request: Request, env: Env): Promise<Re
   const countsEntries = await Promise.all(
     tables.map(async (table) => [table, await fetchTableRowCount(supabaseUrl, authKey, table)] as const),
   );
+  const tablesObj = Object.fromEntries(countsEntries);
+  const totalRows = countsEntries.reduce((sum, [, count]) => sum + (count ?? 0), 0);
+
+  let sbStorageUsedBytes = 0;
+  let sbStorageFileCount = 0;
+  if (env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    try {
+      const sbHeaders = {
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY.trim(),
+        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY.trim()}`,
+      };
+      const bucketsRes = await fetch(`${supabaseUrl}/storage/v1/bucket`, { headers: sbHeaders });
+      if (bucketsRes.ok) {
+        const buckets = (await bucketsRes.json().catch(() => [])) as Array<{ id?: string }>;
+        for (const b of buckets) {
+          if (!b?.id) continue;
+          const listRes = await fetch(
+            `${supabaseUrl}/storage/v1/object/list/${encodeURIComponent(b.id)}`,
+            {
+              method: "POST",
+              headers: { ...sbHeaders, "Content-Type": "application/json" },
+              body: JSON.stringify({ prefix: "", limit: 1000, offset: 0 }),
+            },
+          ).catch(() => null);
+          if (listRes?.ok) {
+            const items = (await listRes.json().catch(() => [])) as Array<{ metadata?: { size?: number } }>;
+            for (const item of items) {
+              const sz = Number(item?.metadata?.size);
+              if (Number.isFinite(sz) && sz > 0) {
+                sbStorageUsedBytes += sz;
+                sbStorageFileCount += 1;
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore storage bucket listing error
+    }
+  }
 
   return jsonResponse({
     r2: {
@@ -81,7 +123,16 @@ export async function handleStorageStats(request: Request, env: Env): Promise<Re
       availableBytes: Math.max(0, R2_FREE_TIER_BYTES - usedBytes),
       usagePercent: Number(((usedBytes / R2_FREE_TIER_BYTES) * 100).toFixed(2)),
     },
-    tables: Object.fromEntries(countsEntries),
+    supabase: {
+      configured: true,
+      storageUsedBytes: sbStorageUsedBytes,
+      storageFileCount: sbStorageFileCount,
+      storageLimitBytes: SUPABASE_STORAGE_FREE_BYTES,
+      storageAvailableBytes: Math.max(0, SUPABASE_STORAGE_FREE_BYTES - sbStorageUsedBytes),
+      dbLimitBytes: SUPABASE_DB_FREE_BYTES,
+      totalRows,
+    },
+    tables: tablesObj,
   });
 }
 
