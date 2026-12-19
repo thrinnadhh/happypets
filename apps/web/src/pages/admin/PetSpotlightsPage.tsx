@@ -270,7 +270,7 @@ export function AdminPetSpotlightsPage(): JSX.Element {
                                 alt="Brand food preview"
                                 className="h-auto w-full object-contain drop-shadow-md"
                               />
-                              <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#38bdf8] bg-white text-[10px] font-black text-[#0f172a] shadow-sm">
+                              <span className="absolute left-1/2 top-1/2 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#38bdf8] bg-white/95 text-[11px] font-black text-[#0f172a] shadow-sm">
                                 +
                               </span>
                             </div>
