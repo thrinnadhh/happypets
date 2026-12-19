@@ -300,9 +300,9 @@ export function PetSprite({
           {spotlight?.food_image_url && !foodImgFailed ? (
             <div
               style={{
-                left: `${spotlight.anchor_x}%`,
+                left: `${pet.id === "golden-retriever" ? 100 - spotlight.anchor_x : spotlight.anchor_x}%`,
                 top: `${spotlight.anchor_y}%`,
-                transform: `translate(-50%, -50%) rotate(${spotlight.food_rotation}deg) scale(${spotlight.food_scale})`,
+                transform: `translate(-50%, -50%) rotate(${pet.id === "golden-retriever" ? -spotlight.food_rotation : spotlight.food_rotation}deg) scale(${spotlight.food_scale})`,
                 transformOrigin: pet.kind === "bird" ? "top center" : "center center",
               }}
               className={`group/food pointer-events-auto absolute z-20 ${
