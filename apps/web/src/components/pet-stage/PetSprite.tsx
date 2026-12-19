@@ -278,7 +278,9 @@ export function PetSprite({
                 setSrc(pet.fallbackSrc);
               }
             }}
-            className="h-full w-full object-contain drop-shadow-[0_10px_16px_rgba(15,25,35,0.18)]"
+            className={`h-full w-full object-contain drop-shadow-[0_10px_16px_rgba(15,25,35,0.18)] ${
+              pet.id === "golden-retriever" ? "-scale-x-100" : ""
+            }`}
           />
           {chewSrc && chewReady ? (
             <img
@@ -288,7 +290,9 @@ export function PetSprite({
               draggable={false}
               decoding="async"
               style={{ opacity: mouthClosed ? 1 : 0 }}
-              className="pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_10px_16px_rgba(15,25,35,0.18)] transition-opacity duration-75"
+              className={`pointer-events-none absolute inset-0 h-full w-full object-contain drop-shadow-[0_10px_16px_rgba(15,25,35,0.18)] transition-opacity duration-75 ${
+                pet.id === "golden-retriever" ? "-scale-x-100" : ""
+              }`}
             />
           ) : null}
 

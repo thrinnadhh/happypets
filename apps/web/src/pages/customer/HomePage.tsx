@@ -143,11 +143,11 @@ function BannerSlider({
   if (!banners.length) {
     return (
       <section
-        className="relative overflow-hidden rounded-3xl border border-[#f2e2cf] shadow-sm"
+        className="relative mb-3 overflow-visible rounded-3xl border border-[#f2e2cf] shadow-sm"
         style={{ background: "linear-gradient(135deg, #fdf7ed 0%, #fcecd9 60%, #fbe4cd 100%)" }}
       >
         {/* Organic pastel background shapes matching the reference illustration */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl" aria-hidden="true">
           <div className="absolute -top-16 right-[14%] h-72 w-72 rounded-full bg-[#f6c978]/55 sm:h-96 sm:w-96" />
           <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-[#f48668]/80 sm:h-80 sm:w-80" />
           <div className="absolute -bottom-20 right-[4%] h-56 w-72 rounded-[48%] bg-[#8acbc8]/75 sm:h-64 sm:w-80" />
@@ -189,22 +189,24 @@ function BannerSlider({
   const activeBanner = banners[activeIndex];
   return (
     <section
-      className="relative overflow-hidden rounded-2xl shadow-card"
+      className="relative mb-3 overflow-visible rounded-2xl shadow-card"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <AnimatePresence mode="wait">
-        <motion.img
-          key={activeBanner.id}
-          src={activeBanner.imageUrl}
-          alt={`Banner ${activeBanner.position}`}
-          initial={{ opacity: 0, scale: 1.03 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.99 }}
-          transition={{ duration: 0.5 }}
-          className="h-[220px] w-full object-cover sm:h-[280px] md:h-[420px]"
-        />
-      </AnimatePresence>
+      <div className="overflow-hidden rounded-2xl">
+        <AnimatePresence mode="wait">
+          <motion.img
+            key={activeBanner.id}
+            src={activeBanner.imageUrl}
+            alt={`Banner ${activeBanner.position}`}
+            initial={{ opacity: 0, scale: 1.03 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.99 }}
+            transition={{ duration: 0.5 }}
+            className="h-[220px] w-full object-cover sm:h-[280px] md:h-[420px]"
+          />
+        </AnimatePresence>
+      </div>
       {banners.length > 1 && (
         <div className="absolute bottom-14 left-1/2 -translate-x-1/2 flex gap-2 z-20">
           {banners.map((_, index) => (
@@ -318,10 +320,71 @@ export function CustomerHomePage(): JSX.Element {
       .slice(0, 8);
   }, [normalizedSearch, products]);
 
+  const searchPrompts = useMemo(
+    () => [
+      { label: "Pet Food", to: "/category/dog" },
+      { label: "Treats", to: "/category/treats" },
+      { label: "Toys", to: "/category/dog" },
+      { label: "Request a Product", to: "/request-product" },
+      { label: "Requested Products", to: "/requested-products" },
+      { label: "Cat Food", to: "/category/cat" },
+      { label: "Pet Care Guide", to: "/pet-care" },
+    ],
+    [],
+  );
+  const [promptIndex, setPromptIndex] = useState(0);
+  const [typedText, setTypedText] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (searchQuery.trim()) return;
+    const target = searchPrompts[promptIndex].label;
+    let delay = deleting ? 40 : 75;
+    if (!deleting && typedText === target) {
+      delay = 1400;
+    } else if (deleting && typedText === "") {
+      setDeleting(false);
+      setPromptIndex((i) => (i + 1) % searchPrompts.length);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (!deleting && typedText === target) {
+        setDeleting(true);
+      } else {
+        setTypedText(
+          deleting ? target.slice(0, Math.max(0, typedText.length - 1)) : target.slice(0, typedText.length + 1),
+        );
+      }
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [deleting, promptIndex, searchPrompts, searchQuery, typedText]);
+
+  const activePrompt = searchPrompts[promptIndex];
+
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const trimmed = searchQuery.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      navigate(activePrompt.to);
+      return;
+    }
+    const lower = trimmed.toLowerCase();
+    if (lower.includes("requested")) {
+      navigate("/requested-products");
+      return;
+    }
+    if (lower.includes("request")) {
+      navigate(`/request-product?q=${encodeURIComponent(trimmed)}`);
+      return;
+    }
+    if (lower.includes("feeding") || lower.includes("health") || lower.includes("care")) {
+      navigate("/pet-care");
+      return;
+    }
+    if (lower === "treats" || lower === "treat") {
+      navigate("/category/treats");
+      return;
+    }
     if (searchResults.length > 0) {
       navigate(`/product/${searchResults[0].slug || searchResults[0].id}`);
     } else {
@@ -342,12 +405,12 @@ export function CustomerHomePage(): JSX.Element {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search for pet food, treats, toys, brands…"
+                placeholder={`Search ${typedText || "Pet Food"}|`}
                 className="input w-full bg-white py-3 pl-4 pr-10 text-sm shadow-soft"
                 aria-label="Search products"
               />
             </div>
-            <button type="submit" className="btn-primary px-5 py-3 text-sm">
+            <button type="submit" className="btn-primary pressable px-5 py-3 text-sm">
               Search
             </button>
           </form>
@@ -418,91 +481,7 @@ export function CustomerHomePage(): JSX.Element {
           onTossTreat={() => setTossTrigger((c) => c + 1)}
         />
 
-        {/* Quick Banner Actions: Request a Product & Requested Products (one line) */}
-        <section className="grid grid-cols-2 gap-2 sm:gap-3">
-          <Link
-            to="/request-product"
-            className="pressable flex min-w-0 items-center justify-between gap-2 rounded-2xl border border-brand-200 bg-gradient-to-r from-brand-50 to-white p-2.5 shadow-soft transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card sm:gap-4 sm:p-4"
-          >
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-base sm:h-11 sm:w-11 sm:text-2xl">
-                ➕
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold text-ink sm:text-sm">Request a Product</p>
-                <p className="hidden text-xs text-muted sm:block">Can&apos;t find an item? Tell us what your pet needs</p>
-              </div>
-            </div>
-            <span className="shrink-0 text-xs font-bold text-brand-700 sm:text-sm">→</span>
-          </Link>
-
-          <Link
-            to="/requested-products"
-            className="pressable flex min-w-0 items-center justify-between gap-2 rounded-2xl border border-brand-200 bg-gradient-to-r from-amber-50/70 to-white p-2.5 shadow-soft transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card sm:gap-4 sm:p-4"
-          >
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-base sm:h-11 sm:w-11 sm:text-2xl">
-                📝
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold text-ink sm:text-sm">Requested Products</p>
-                <p className="hidden text-xs text-muted sm:block">
-                  View all requests &amp; update quantities
-                </p>
-              </div>
-            </div>
-            <span className="shrink-0 text-xs font-bold text-brand-700 sm:text-sm">→</span>
-          </Link>
-        </section>
-
         <CategoryChips />
-
-        {/* Pet Care Hub Quick Strip */}
-        <section className="grid gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => openDrawer("feeding")}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-white p-3.5 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-card"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-xl">
-                🥣
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-extrabold text-ink">
-                  {activePet && !browsingAllPets
-                    ? `${activePet.pet_name}'s Daily Feeding Guide`
-                    : "Daily Feeding Guidelines"}
-                </p>
-                <p className="truncate text-xs text-muted">
-                  Portions in grams, meals/day &amp; hydration targets
-                </p>
-              </div>
-            </div>
-            <span className="shrink-0 text-sm font-bold text-emerald-700">→</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => openDrawer("health")}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 to-white p-3.5 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-card"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-xl">
-                🩺
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-extrabold text-ink">
-                  Quick Health Check (Fever, Ticks &amp; More)
-                </p>
-                <p className="truncate text-xs text-muted">
-                  Baseline temps, tick check spots &amp; red-flag vet alerts
-                </p>
-              </div>
-            </div>
-            <span className="shrink-0 text-sm font-bold text-sky-700">→</span>
-          </button>
-        </section>
 
         {/* Admin-Ranked Featured Companies */}
         {rankedCompanies.length > 0 && (

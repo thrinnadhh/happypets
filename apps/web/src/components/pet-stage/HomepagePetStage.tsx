@@ -214,61 +214,63 @@ export function HeroPetOverlay({
   return (
     <div
       ref={stageRef}
-      className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+      className="pointer-events-none absolute inset-0 z-20 overflow-visible"
     >
-      <TreatParticles particles={particles} reducedMotion={reducedMotion} />
+      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+        <TreatParticles particles={particles} reducedMotion={reducedMotion} />
 
-      {/* Arcing tossed treats aimed straight at each pet's mouth */}
-      <AnimatePresence>
-        {tossedBurstId > 0 && !reducedMotion && !effectivelyPaused
-          ? TOSSED_TREATS.map((treat) => (
-              <motion.span
-                key={`${tossedBurstId}-${treat.id}`}
-                initial={{ opacity: 0, left: "48%", top: "86%", scale: 0.65, rotate: -25 }}
-                animate={{
-                  opacity: [0, 1, 1, 0],
-                  left: ["48%", `${(48 + treat.targetX) / 2}%`, `${treat.targetX}%`],
-                  top: ["86%", `${treat.peakY}%`, `${treat.targetY}%`],
-                  scale: [0.7, 1.35, 0.9, 0.4],
-                  rotate: 260,
-                }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: treat.duration, ease: [0.22, 1, 0.36, 1] }}
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-2xl sm:text-3xl drop-shadow-glow"
-                aria-hidden="true"
-              >
-                {treat.id === "center-treat" && prefersCat ? "🐟" : treat.emoji}
-              </motion.span>
-            ))
-          : null}
-      </AnimatePresence>
+        {/* Arcing tossed treats aimed straight at each pet's mouth */}
+        <AnimatePresence>
+          {tossedBurstId > 0 && !reducedMotion && !effectivelyPaused
+            ? TOSSED_TREATS.map((treat) => (
+                <motion.span
+                  key={`${tossedBurstId}-${treat.id}`}
+                  initial={{ opacity: 0, left: "48%", top: "86%", scale: 0.65, rotate: -25 }}
+                  animate={{
+                    opacity: [0, 1, 1, 0],
+                    left: ["48%", `${(48 + treat.targetX) / 2}%`, `${treat.targetX}%`],
+                    top: ["86%", `${treat.peakY}%`, `${treat.targetY}%`],
+                    scale: [0.7, 1.35, 0.9, 0.4],
+                    rotate: 260,
+                  }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: treat.duration, ease: [0.22, 1, 0.36, 1] }}
+                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-2xl sm:text-3xl drop-shadow-glow"
+                  aria-hidden="true"
+                >
+                  {treat.id === "center-treat" && prefersCat ? "🐟" : treat.emoji}
+                </motion.span>
+              ))
+            : null}
+        </AnimatePresence>
 
-      {/* Hero peripheral pets */}
-      {heroPets.map((pet) => (
-        <div key={pet.id} className={`pointer-events-none absolute ${ZONE_POSITION[pet.zone] ?? ""}`}>
-          <PetSprite
-            pet={pet}
-            paused={effectivelyPaused}
-            reducedMotion={reducedMotion}
-            celebrateSignal={celebrateSignal}
-            arrivalDelayMs={ARRIVAL_DELAYS[pet.zone] ?? 440}
-            parallax={parallax}
-            spotlight={pet.spotlightSlotKey ? spotlights[pet.spotlightSlotKey] : undefined}
-            onPetInteract={(clickedPet: PetManifestEntry) => {
-              const coords = ZONE_COORDS[clickedPet.zone] ?? { x: 50, y: 50 };
-              spawnBurst(coords.x, coords.y, clickedPet.favoriteTreat, clickedPet.secondaryParticle);
-            }}
-            onTreatPhase={handleTreatPhase}
-          />
-        </div>
-      ))}
+        {/* Hero peripheral pets */}
+        {heroPets.map((pet) => (
+          <div key={pet.id} className={`pointer-events-none absolute ${ZONE_POSITION[pet.zone] ?? ""}`}>
+            <PetSprite
+              pet={pet}
+              paused={effectivelyPaused}
+              reducedMotion={reducedMotion}
+              celebrateSignal={celebrateSignal}
+              arrivalDelayMs={ARRIVAL_DELAYS[pet.zone] ?? 440}
+              parallax={parallax}
+              spotlight={pet.spotlightSlotKey ? spotlights[pet.spotlightSlotKey] : undefined}
+              onPetInteract={(clickedPet: PetManifestEntry) => {
+                const coords = ZONE_COORDS[clickedPet.zone] ?? { x: 50, y: 50 };
+                spawnBurst(coords.x, coords.y, clickedPet.favoriteTreat, clickedPet.secondaryParticle);
+              }}
+              onTreatPhase={handleTreatPhase}
+            />
+          </div>
+        ))}
+      </div>
 
-      {/* Toss-a-Treat bar attached flush to the bottom edge of the hero mother frame */}
-      <div className="pointer-events-auto absolute bottom-0 left-1/2 flex -translate-x-1/2 items-center rounded-t-2xl border-x border-t border-[#f2e2cf] bg-white/95 px-2.5 py-1.5 shadow-sm backdrop-blur-md">
+      {/* Toss-a-Treat pill half-overlapping the bottom border of the mother hero frame */}
+      <div className="pointer-events-auto absolute -bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center rounded-full border-2 border-[#38bdf8] bg-white px-1 py-1 shadow-soft">
         <button
           type="button"
           onClick={handleTossClick}
-          className="pressable min-h-[34px] rounded-full bg-brand-gradient px-4 py-1 text-xs font-bold text-ink transition hover:opacity-90 md:min-h-0 md:text-[11px]"
+          className="pressable min-h-[30px] rounded-full bg-brand-gradient px-4 py-1 text-xs font-extrabold text-ink transition hover:opacity-90 md:text-[11px]"
         >
           Toss a Treat 🦴
         </button>
