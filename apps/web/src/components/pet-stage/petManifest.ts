@@ -192,22 +192,6 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     visibility: "tablet-up",
     jumpHeightPx: 36,
   },
-  {
-    id: "baby-elephant",
-    name: "Baby Elephant",
-    kind: "dog",
-    r2Path: "mascots/elephant-baby.webp",
-    r2Url: `${R2_BASE}/mascots/elephant-baby.webp`,
-    fallbackSrc: FALLBACK_ART.golden,
-    favoriteTreat: "heart",
-    secondaryParticle: "sparkle",
-    zone: "hero-above-dog",
-    depth: 0.95,
-    sizePx: { mobile: 68, tablet: 112, desktop: 146 },
-    preload: true,
-    visibility: "all",
-    jumpHeightPx: 30,
-  },
 ];
 
 export const CAT_HERO_PET: PetManifestEntry = {

@@ -118,10 +118,12 @@ function BannerSlider({
   banners,
   tossTrigger,
   onTossTreat,
+  isSucking = false,
 }: {
   banners: Banner[];
   tossTrigger: number;
   onTossTreat: () => void;
+  isSucking?: boolean;
 }): JSX.Element {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -158,10 +160,59 @@ function BannerSlider({
             <span className="inline-block rounded-full bg-[#f48668]/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#b84c32] sm:px-3.5 sm:text-xs">
               🐾 Treats, Toys &amp; Joy
             </span>
-            <h1 className="mt-2.5 text-[clamp(1.6rem,6.6vw,3.75rem)] font-extrabold leading-[1.08] tracking-tight text-[#4c2f1d] sm:mt-3">
-              Every Treat,{" "}
-              <span className="block">Pure Joy! 🐾</span>
-            </h1>
+            <div className="mt-2.5 flex items-center gap-2 sm:mt-3 sm:gap-3">
+              <h1 className="text-[clamp(1.6rem,6.6vw,3.75rem)] font-extrabold leading-[1.08] tracking-tight text-[#4c2f1d]">
+                Every Treat,{" "}
+                <span className="block">Pure Joy! 🐾</span>
+              </h1>
+              {/* Baby elephant beside headline — inhales air synced with search bar letter deletion */}
+              <motion.div
+                className="relative shrink-0 select-none"
+                aria-hidden="true"
+                animate={
+                  isSucking
+                    ? { rotate: -8, scale: 1.07, y: -3 }
+                    : { rotate: 0, scale: 1, y: 0 }
+                }
+                transition={{ duration: 0.22, ease: "easeOut" }}
+              >
+                <img
+                  src="https://media.thehappypets.in/mascots/elephant-baby.webp"
+                  alt=""
+                  draggable={false}
+                  loading="eager"
+                  decoding="async"
+                  className="h-14 w-14 object-contain drop-shadow-[0_6px_12px_rgba(76,47,29,0.18)] sm:h-20 sm:w-20 md:h-24 md:w-24"
+                />
+                {/* Air-sucking streaks streaming downward toward the trunk from the search bar */}
+                <AnimatePresence>
+                  {isSucking && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.14 }}
+                      className="pointer-events-none absolute -top-5 left-1/2 flex -translate-x-1/2 items-end gap-1 sm:-top-7"
+                    >
+                      {[0, 1, 2].map((i) => (
+                        <motion.span
+                          key={i}
+                          initial={{ y: -14, opacity: 0, scaleY: 0.6 }}
+                          animate={{ y: [ -16, 4 ], opacity: [0, 0.9, 0], scaleY: [0.6, 1.15, 0.7] }}
+                          transition={{
+                            duration: 0.34,
+                            repeat: Infinity,
+                            delay: i * 0.08,
+                            ease: "easeIn",
+                          }}
+                          className="block h-5 w-0.5 rounded-full bg-gradient-to-b from-sky-400/20 via-sky-500 to-white sm:h-7"
+                        />
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+            </div>
             <p className="mt-2 max-w-md text-xs font-medium leading-relaxed text-[#6e4e3a] sm:mt-3 sm:text-base md:text-lg">
               Wholesome snacks, toys &amp; care for your best friends.
             </p>
@@ -479,6 +530,7 @@ export function CustomerHomePage(): JSX.Element {
           banners={sortedBanners}
           tossTrigger={tossTrigger}
           onTossTreat={() => setTossTrigger((c) => c + 1)}
+          isSucking={deleting && !searchQuery.trim()}
         />
 
         <CategoryChips />
