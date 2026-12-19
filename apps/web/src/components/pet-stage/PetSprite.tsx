@@ -450,11 +450,13 @@ export function PetSprite({
                       void handleAddFoodToCart(event);
                     }
                   }}
-                  className={`absolute -right-1.5 -top-1.5 z-30 flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm font-black leading-none shadow-md transition active:scale-90 sm:-right-2 sm:-top-2 sm:h-7 sm:w-7 sm:text-base ${
+                  className={`absolute -right-1.5 -top-1.5 z-30 flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm font-black leading-none shadow-md transition-all duration-150 active:scale-90 sm:-right-2 sm:-top-2 sm:h-7 sm:w-7 sm:text-base ${
                     addedFood
-                      ? "border-emerald-500 bg-emerald-500 text-white"
-                      : "border-[#38bdf8] bg-white text-[#0f172a] hover:bg-[#e0f2fe]"
-                  } ${addingFood ? "opacity-70" : ""}`}
+                      ? "pointer-events-auto scale-100 border-emerald-500 bg-emerald-500 text-white opacity-100"
+                      : addingFood
+                        ? "pointer-events-auto scale-100 border-[#38bdf8] bg-white text-[#0f172a] opacity-70"
+                        : "pointer-events-none scale-90 border-[#38bdf8] bg-white text-[#0f172a] opacity-0 hover:bg-[#e0f2fe] group-hover/food:pointer-events-auto group-hover/food:scale-100 group-hover/food:opacity-100 group-focus-within/food:pointer-events-auto group-focus-within/food:scale-100 group-focus-within/food:opacity-100"
+                  }`}
                 >
                   {addedFood ? "✓" : "+"}
                 </span>
