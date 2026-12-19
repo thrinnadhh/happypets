@@ -418,40 +418,40 @@ export function CustomerHomePage(): JSX.Element {
           onTossTreat={() => setTossTrigger((c) => c + 1)}
         />
 
-        {/* Quick Banner Actions: Request a Product & Requested Products */}
-        <section className="grid gap-3 sm:grid-cols-2">
+        {/* Quick Banner Actions: Request a Product & Requested Products (one line) */}
+        <section className="grid grid-cols-2 gap-2 sm:gap-3">
           <Link
             to="/request-product"
-            className="flex items-center justify-between gap-4 rounded-2xl border border-brand-200 bg-gradient-to-r from-brand-50 to-white p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card"
+            className="pressable flex min-w-0 items-center justify-between gap-2 rounded-2xl border border-brand-200 bg-gradient-to-r from-brand-50 to-white p-2.5 shadow-soft transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card sm:gap-4 sm:p-4"
           >
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-100 text-2xl">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-base sm:h-11 sm:w-11 sm:text-2xl">
                 ➕
               </span>
-              <div>
-                <p className="text-sm font-extrabold text-ink">Request a Product</p>
-                <p className="text-xs text-muted">Can&apos;t find an item? Tell us what your pet needs</p>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-extrabold text-ink sm:text-sm">Request a Product</p>
+                <p className="hidden text-xs text-muted sm:block">Can&apos;t find an item? Tell us what your pet needs</p>
               </div>
             </div>
-            <span className="text-sm font-bold text-brand-700">→</span>
+            <span className="shrink-0 text-xs font-bold text-brand-700 sm:text-sm">→</span>
           </Link>
 
           <Link
             to="/requested-products"
-            className="flex items-center justify-between gap-4 rounded-2xl border border-brand-200 bg-gradient-to-r from-amber-50/70 to-white p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card"
+            className="pressable flex min-w-0 items-center justify-between gap-2 rounded-2xl border border-brand-200 bg-gradient-to-r from-amber-50/70 to-white p-2.5 shadow-soft transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card sm:gap-4 sm:p-4"
           >
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100 text-2xl">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-base sm:h-11 sm:w-11 sm:text-2xl">
                 📝
               </span>
-              <div>
-                <p className="text-sm font-extrabold text-ink">Requested Products</p>
-                <p className="text-xs text-muted">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-extrabold text-ink sm:text-sm">Requested Products</p>
+                <p className="hidden text-xs text-muted sm:block">
                   View all requests &amp; update quantities
                 </p>
               </div>
             </div>
-            <span className="text-sm font-bold text-brand-700">→</span>
+            <span className="shrink-0 text-xs font-bold text-brand-700 sm:text-sm">→</span>
           </Link>
         </section>
 

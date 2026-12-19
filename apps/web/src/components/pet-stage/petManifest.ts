@@ -151,7 +151,7 @@ export const PET_MANIFEST: PetManifestEntry[] = [
     secondaryParticle: "paw",
     zone: "hero-right",
     depth: 1.15,
-    sizePx: { mobile: 104, tablet: 168, desktop: 228 },
+    sizePx: { mobile: 122, tablet: 192, desktop: 262 },
     preload: true,
     visibility: "all",
     jumpHeightPx: 44,

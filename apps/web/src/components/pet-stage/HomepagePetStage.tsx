@@ -44,7 +44,7 @@ const ZONE_POSITION: Record<string, string> = {
   "hero-top-left": "left-3 top-3 sm:left-6 sm:top-4",
   "hero-top-right": "right-2 top-2 sm:right-[10%] sm:top-5",
   "hero-left": "left-2 bottom-1 sm:left-4 sm:bottom-2",
-  "hero-right": "right-2 bottom-12 sm:left-[57%] sm:right-auto sm:top-1/2 sm:bottom-auto sm:-translate-x-1/2 sm:-translate-y-1/2",
+  "hero-right": "right-5 bottom-9 sm:left-[52%] sm:right-auto sm:top-[52%] sm:bottom-auto sm:-translate-x-1/2 sm:-translate-y-1/2",
   "hero-bottom-right": "right-3 bottom-1 sm:right-6 sm:bottom-2",
 };
 
@@ -52,7 +52,7 @@ const ZONE_COORDS: Record<string, { x: number; y: number }> = {
   "hero-top-left": { x: 10, y: 15 },
   "hero-top-right": { x: 84, y: 22 },
   "hero-left": { x: 11, y: 74 },
-  "hero-right": { x: 57, y: 46 },
+  "hero-right": { x: 52, y: 48 },
   "hero-bottom-right": { x: 88, y: 76 },
 };
 
@@ -64,7 +64,7 @@ const ARRIVAL_DELAYS: Record<string, number> = {
 };
 
 const TOSSED_TREATS = [
-  { id: "center-treat", emoji: "🦴", targetX: 57, peakY: 20, targetY: 44, duration: 0.42 },
+  { id: "center-treat", emoji: "🦴", targetX: 52, peakY: 20, targetY: 46, duration: 0.42 },
   { id: "bird-seed", emoji: "🌻", targetX: 84, peakY: 12, targetY: 22, duration: 0.48 },
   { id: "corgi-bone", emoji: "🦴", targetX: 88, peakY: 40, targetY: 76, duration: 0.52 },
 ];
@@ -263,12 +263,12 @@ export function HeroPetOverlay({
         </div>
       ))}
 
-      {/* Subtle Toss-a-Treat control in bottom-center open space */}
-      <div className="pointer-events-auto absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center rounded-full border border-white/70 bg-white/90 px-1.5 py-1 shadow-soft backdrop-blur-md md:bottom-3">
+      {/* Toss-a-Treat bar attached flush to the bottom edge of the hero mother frame */}
+      <div className="pointer-events-auto absolute bottom-0 left-1/2 flex -translate-x-1/2 items-center rounded-t-2xl border-x border-t border-[#f2e2cf] bg-white/95 px-2.5 py-1.5 shadow-sm backdrop-blur-md">
         <button
           type="button"
           onClick={handleTossClick}
-          className="min-h-[34px] rounded-full bg-brand-gradient px-3.5 py-1 text-xs font-bold text-ink transition hover:opacity-90 active:scale-95 md:min-h-0 md:text-[11px]"
+          className="pressable min-h-[34px] rounded-full bg-brand-gradient px-4 py-1 text-xs font-bold text-ink transition hover:opacity-90 md:min-h-0 md:text-[11px]"
         >
           Toss a Treat 🦴
         </button>
