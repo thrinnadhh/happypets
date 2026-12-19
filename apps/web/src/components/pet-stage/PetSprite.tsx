@@ -185,11 +185,11 @@ export function PetSprite({
       };
     }
     return {
-      x: parallaxX,
-      y: ambientY.map((v) => v + parallaxY),
-      rotate: ambientRotate,
-      rotateX: tiltX,
-      rotateY: tiltY,
+      x: 0,
+      y: 0,
+      rotate: 0,
+      rotateX: 0,
+      rotateY: 0,
       scaleX: 1,
       scaleY: 1,
     };
@@ -221,7 +221,7 @@ export function PetSprite({
         ? { scaleX: [1, 1.12, 0.62, 1], opacity: [0.28, 0.32, 0.14, 0.28] }
         : mood === "chewing"
           ? { scaleX: [1, 1.05, 0.98, 1.05, 1], opacity: 0.26 }
-          : { scaleX: [1, 0.9, 1], opacity: [0.24, 0.18, 0.24] };
+          : { scaleX: 1, opacity: 0.22 };
 
   return (
     <div
