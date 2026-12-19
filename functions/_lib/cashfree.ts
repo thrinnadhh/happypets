@@ -61,7 +61,8 @@ export async function claimWebhookEvent(
 ): Promise<{ duplicate: boolean }> {
   const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!serviceKey) {
-    return { duplicate: false };
+    // Fail closed so webhooks are never processed without durable idempotency
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for webhook idempotency.");
   }
 
   const supabaseUrl = getSupabaseUrl(env);
@@ -83,7 +84,7 @@ export async function claimWebhookEvent(
   });
 
   if (!response.ok) {
-    return { duplicate: false };
+    throw new Error(`Webhook idempotency claim failed (${response.status}).`);
   }
   const inserted = (await response.json().catch(() => [])) as unknown[];
   return { duplicate: inserted.length === 0 };

@@ -7,7 +7,7 @@ import {
   HttpError,
   logInternalError,
 } from "../_shared/cors.ts";
-import { getAuthenticatedUserFromRequest } from "../_shared/auth.ts";
+import { getVerifiedAuthenticatedUserFromRequest } from "../_shared/auth.ts";
 import { enforceRateLimit } from "../_shared/rate-limit.ts";
 import { sanitizeAddressText, searchTomTomAddresses } from "../_shared/delivery.ts";
 
@@ -41,7 +41,7 @@ serve(async (request) => {
     assertAllowedOrigin(request);
     assertPostRequest(request);
 
-    const user = getAuthenticatedUserFromRequest(request);
+    const user = await getVerifiedAuthenticatedUserFromRequest(request);
     const body = await request.json().catch(() => {
       throw new HttpError(400, "Invalid request body.");
     }) as { query?: unknown };

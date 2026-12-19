@@ -61,6 +61,47 @@ function extractBearerToken(request: Request): string | null {
   return null;
 }
 
+export interface AuthenticatedUser {
+  id: string;
+  email?: string;
+  accessToken: string;
+}
+
+export async function requireAuthenticatedUser(
+  request: Request,
+  env: Env,
+): Promise<AuthenticatedUser> {
+  const token = extractBearerToken(request);
+  if (!token) {
+    throw new ApiError(401, "Missing authentication token.");
+  }
+
+  const supabaseUrl = getSupabaseUrl(env);
+  const anonKey = getSupabaseAnonKey(env);
+
+  const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: {
+      apikey: anonKey,
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!userRes.ok) {
+    throw new ApiError(401, "Invalid or expired authentication token.");
+  }
+
+  const authUser = (await userRes.json()) as { id?: string; email?: string };
+  if (!authUser.id) {
+    throw new ApiError(401, "Authenticated user not found.");
+  }
+
+  return {
+    id: authUser.id,
+    email: authUser.email,
+    accessToken: token,
+  };
+}
+
 export async function requireAdminUser(request: Request, env: Env): Promise<AuthenticatedAdmin> {
   const token = extractBearerToken(request);
   if (!token) {

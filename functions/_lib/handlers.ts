@@ -1,4 +1,4 @@
-import { ApiError, jsonResponse, requireAdminUser } from "./auth";
+import { ApiError, jsonResponse, requireAdminUser, requireAuthenticatedUser } from "./auth";
 import { claimWebhookEvent, computeCashfreeSignature, getCashfreeConfig } from "./cashfree";
 import { getR2PublicBaseUrl, getSupabaseAnonKey, getSupabaseUrl, type Env } from "./env";
 import { isPdfMagicBytes, MAX_PDF_SIZE_BYTES } from "./media";
@@ -248,15 +248,22 @@ export async function handleVerifyWhatsAppOtp(request: Request, env: Env): Promi
 
   const candidateHash = await hashOtp(phoneDigits, otp, secret);
   if (!timingSafeEqual(candidateHash, challenge.otp_hash)) {
-    await fetch(`${supabaseUrl}/rest/v1/whatsapp_otp_challenges?id=eq.${challenge.id}`, {
-      method: "PATCH",
+    const incRes = await fetch(`${supabaseUrl}/rest/v1/rpc/increment_whatsapp_otp_attempt`, {
+      method: "POST",
       headers: {
         apikey: serviceKey,
         Authorization: `Bearer ${serviceKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ attempts: challenge.attempts + 1 }),
+      body: JSON.stringify({
+        p_challenge_id: challenge.id,
+        p_max_attempts: 5,
+      }),
     });
+    const newAttempts = incRes.ok ? await incRes.json().catch(() => null) : null;
+    if (newAttempts === null) {
+      throw new ApiError(429, "Too many failed attempts. Request a new OTP.");
+    }
     throw new ApiError(400, "Incorrect OTP code.");
   }
 
@@ -531,6 +538,14 @@ export async function handleSubmitCareDocument(request: Request, env: Env): Prom
 }
 
 export async function handleNotifyOrderWhatsApp(request: Request, env: Env): Promise<Response> {
+  const user = await requireAuthenticatedUser(request, env);
+  const rate = await checkRateLimit(env, "notify-order-whatsapp", user.id, 10, 300);
+  if (!rate.allowed) {
+    throw new ApiError(429, "Too many WhatsApp notifications. Please wait a few minutes.", {
+      "Retry-After": String(rate.retryAfterSeconds),
+    });
+  }
+
   const body = (await request.json().catch(() => null)) as {
     phone?: string;
     orderNumber?: string;
@@ -567,6 +582,14 @@ export async function handleNotifyOrderWhatsApp(request: Request, env: Env): Pro
 }
 
 export async function handleNotifyBookingWhatsApp(request: Request, env: Env): Promise<Response> {
+  const user = await requireAuthenticatedUser(request, env);
+  const rate = await checkRateLimit(env, "notify-booking-whatsapp", user.id, 10, 300);
+  if (!rate.allowed) {
+    throw new ApiError(429, "Too many booking notifications. Please wait a few minutes.", {
+      "Retry-After": String(rate.retryAfterSeconds),
+    });
+  }
+
   const body = (await request.json().catch(() => null)) as {
     phone?: string;
     petName?: string;
@@ -625,8 +648,8 @@ export async function handlePaymentsCreateOrder(request: Request, env: Env): Pro
     customer_email?: string;
     return_url?: string;
     items?: Array<{ productId?: string; quantity?: number }>;
-    shipping_inr?: number;
-    discount_inr?: number;
+    delivery_quote_id?: string;
+    coupon_code?: string;
   } | null;
 
   const orderId = body?.order_id?.trim() ?? "";
@@ -669,8 +692,71 @@ export async function handlePaymentsCreateOrder(request: Request, env: Env): Pro
     subtotal += unit * qty;
   }
 
-  const shippingInr = Math.max(0, Number(body?.shipping_inr ?? 0) || 0);
-  const discountInr = Math.min(Math.max(0, Number(body?.discount_inr ?? 0) || 0), subtotal);
+  // Never trust client-supplied discount_inr or shipping_inr.
+  // Compute authoritative shipping from delivery_quotes and discount from coupons when supplied.
+  let shippingInr = 0;
+  const quoteId = body?.delivery_quote_id?.trim() ?? "";
+  if (quoteId) {
+    const qRes = await fetch(
+      `${supabaseUrl}/rest/v1/delivery_quotes?select=delivery_fee_inr,expires_at&id=eq.${encodeURIComponent(quoteId)}&limit=1`,
+      { headers: { apikey: authKey, Authorization: `Bearer ${authKey}` } },
+    );
+    if (qRes.ok) {
+      const qRows = (await qRes.json().catch(() => [])) as Array<{
+        delivery_fee_inr?: number;
+        expires_at?: string;
+      }>;
+      const q = qRows[0];
+      if (!q || (q.expires_at && new Date(q.expires_at).getTime() < Date.now())) {
+        throw new ApiError(400, "Delivery quote is invalid or expired.");
+      }
+      shippingInr = Math.max(0, Number(q.delivery_fee_inr ?? 0));
+    } else {
+      throw new ApiError(400, "Unable to verify delivery quote.");
+    }
+  }
+
+  let discountInr = 0;
+  const couponCode = body?.coupon_code?.trim().toUpperCase() ?? "";
+  if (couponCode) {
+    const cRes = await fetch(
+      `${supabaseUrl}/rest/v1/coupons?select=discount_type,discount_value,min_order_amount,max_discount_amount,is_active,expires_at&code=eq.${encodeURIComponent(couponCode)}&limit=1`,
+      { headers: { apikey: authKey, Authorization: `Bearer ${authKey}` } },
+    );
+    if (cRes.ok) {
+      const cRows = (await cRes.json().catch(() => [])) as Array<{
+        discount_type?: string;
+        discount_value?: number;
+        min_order_amount?: number | null;
+        max_discount_amount?: number | null;
+        is_active?: boolean;
+        expires_at?: string | null;
+      }>;
+      const coupon = cRows[0];
+      if (
+        !coupon ||
+        coupon.is_active === false ||
+        (coupon.expires_at && new Date(coupon.expires_at).getTime() < Date.now())
+      ) {
+        throw new ApiError(400, "Coupon code is invalid or expired.");
+      }
+      const minOrder = Number(coupon.min_order_amount ?? 0);
+      if (subtotal < minOrder) {
+        throw new ApiError(400, `Coupon requires a minimum order of ₹${minOrder}.`);
+      }
+      if (coupon.discount_type === "percentage") {
+        discountInr = (subtotal * Math.min(Math.max(Number(coupon.discount_value ?? 0), 0), 90)) / 100;
+        const maxDisc = Number(coupon.max_discount_amount ?? 0);
+        if (maxDisc > 0) discountInr = Math.min(discountInr, maxDisc);
+      } else {
+        discountInr = Math.max(0, Number(coupon.discount_value ?? 0));
+      }
+      discountInr = Math.min(discountInr, subtotal);
+    } else {
+      throw new ApiError(400, "Unable to verify coupon code.");
+    }
+  }
+
   const orderAmount = Math.max(1, Number((subtotal + shippingInr - discountInr).toFixed(2)));
 
   const cfRes = await fetch(`${cfg.baseUrl}/orders`, {
@@ -715,6 +801,14 @@ export async function handlePaymentsCreateOrder(request: Request, env: Env): Pro
 }
 
 export async function handlePaymentsVerifyOrder(request: Request, env: Env): Promise<Response> {
+  const user = await requireAuthenticatedUser(request, env);
+  const rate = await checkRateLimit(env, "payments-verify", user.id, 30, 60);
+  if (!rate.allowed) {
+    throw new ApiError(429, "Too many verification requests.", {
+      "Retry-After": String(rate.retryAfterSeconds),
+    });
+  }
+
   const cfg = getCashfreeConfig(env);
   if (!cfg.configured) {
     throw new ApiError(503, "Cashfree is not configured.");
@@ -763,6 +857,17 @@ export async function handlePaymentsWebhook(request: Request, env: Env): Promise
 
   if (!signature || !timestamp) {
     throw new ApiError(401, "Missing Cashfree webhook signature headers.");
+  }
+
+  // Reject stale/replayed webhook timestamps outside ±5 minutes
+  const rawTs = Number(timestamp);
+  const tsMs = Number.isFinite(rawTs)
+    ? rawTs < 1e12
+      ? rawTs * 1000
+      : rawTs
+    : Date.parse(timestamp);
+  if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
+    throw new ApiError(401, "Cashfree webhook timestamp is expired or invalid.");
   }
 
   const expectedSig = await computeCashfreeSignature(cfg.secretKey, timestamp, rawBody);
