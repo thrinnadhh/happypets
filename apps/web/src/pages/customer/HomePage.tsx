@@ -184,31 +184,42 @@ function BannerSlider({
                   decoding="async"
                   className="h-14 w-14 object-contain drop-shadow-[0_6px_12px_rgba(76,47,29,0.18)] sm:h-20 sm:w-20 md:h-24 md:w-24"
                 />
-                {/* Air-sucking streaks streaming downward toward the trunk from the search bar */}
+                {/* Air-sucking streams funnelling directly into the raised trunk tip (upper-left ~11%, 19%) */}
                 <AnimatePresence>
                   {isSucking && (
-                    <motion.div
+                    <motion.svg
+                      viewBox="0 0 64 56"
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
                       transition={{ duration: 0.14 }}
-                      className="pointer-events-none absolute -top-5 left-1/2 flex -translate-x-1/2 items-end gap-1 sm:-top-7"
+                      className="pointer-events-none absolute -left-8 -top-6 h-12 w-14 sm:-left-11 sm:-top-8 sm:h-16 sm:w-20"
+                      aria-hidden="true"
                     >
-                      {[0, 1, 2].map((i) => (
-                        <motion.span
-                          key={i}
-                          initial={{ y: -14, opacity: 0, scaleY: 0.6 }}
-                          animate={{ y: [ -16, 4 ], opacity: [0, 0.9, 0], scaleY: [0.6, 1.15, 0.7] }}
+                      {[
+                        { d: "M 6 6 Q 28 16 54 44", delay: 0, sw: 2.2 },
+                        { d: "M 18 2 Q 36 18 56 44", delay: 0.09, sw: 2 },
+                        { d: "M 2 22 Q 24 28 53 45", delay: 0.17, sw: 1.8 },
+                      ].map((path, idx) => (
+                        <motion.path
+                          key={idx}
+                          d={path.d}
+                          fill="none"
+                          stroke="#38bdf8"
+                          strokeWidth={path.sw}
+                          strokeLinecap="round"
+                          strokeDasharray="10 18"
+                          initial={{ strokeDashoffset: 28, opacity: 0.2 }}
+                          animate={{ strokeDashoffset: [28, 0], opacity: [0.25, 0.95, 0.25] }}
                           transition={{
-                            duration: 0.34,
+                            duration: 0.42,
                             repeat: Infinity,
-                            delay: i * 0.08,
-                            ease: "easeIn",
+                            delay: path.delay,
+                            ease: "linear",
                           }}
-                          className="block h-5 w-0.5 rounded-full bg-gradient-to-b from-sky-400/20 via-sky-500 to-white sm:h-7"
                         />
                       ))}
-                    </motion.div>
+                    </motion.svg>
                   )}
                 </AnimatePresence>
               </motion.div>
