@@ -34,11 +34,6 @@ export function AdminProductsPage(): JSX.Element {
   const [discountFilter, setDiscountFilter] = useState<string>("ALL");
   const [sectionFilter, setSectionFilter] = useState<string>("ALL");
   const [sortBy, setSortBy] = useState<string>("position");
-  const discountedCount = products.filter((product) => product.discount).length;
-  const lowStockCount = products.filter((product) => product.quantity < 20).length;
-  const homeCount = products.filter((product) => product.displaySection === "Home").length;
-  const taggedCount = products.filter((product) => product.tags?.length).length;
-  const sampleCount = products.filter((product) => product.isSample).length;
   const brandOptions = useMemo(() => {
     const unique = Array.from(
       new Set(products.map((p) => p.brand.trim()).filter(Boolean)),
@@ -307,22 +302,6 @@ export function AdminProductsPage(): JSX.Element {
                       setSortBy("position");
                     }}
                   />
-                </div>
-
-                <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {[
-                    ["📦", "Products", `${products.length}`],
-                    ["🏠", "Home Placements", `${homeCount}`],
-                    ["🏷️", "Tagged", `${taggedCount}`],
-                    ["💰", "Discounted", `${discountedCount}`],
-                    ["⚠️", "Low Stock", `${lowStockCount}`],
-                    ["🎁", "Samples", `${sampleCount}`],
-                  ].map(([emoji, label, value]) => (
-                    <div key={label} className="rounded-xl border border-brand-100 bg-brand-50/40 p-4">
-                      <p className="text-xs font-bold uppercase tracking-widest text-muted">{emoji} {label}</p>
-                      <p className="mt-2 text-2xl font-extrabold text-ink">{value}</p>
-                    </div>
-                  ))}
                 </div>
               </section>
 
