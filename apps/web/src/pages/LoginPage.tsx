@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { OtpInput } from "@/components/common/OtpInput";
 import { PageTransition } from "@/components/common/PageTransition";
 import { getDefaultRoute, useAuth } from "@/contexts/AuthContext";
 import { SignupRole } from "@/types";
@@ -262,17 +263,10 @@ export function LoginPage(): JSX.Element {
                   </label>
 
                   {otpSent && (
-                    <label className="field">
+                    <div className="field">
                       <span>WhatsApp OTP</span>
-                      <input
-                        value={otpCode}
-                        onChange={(e) => setOtpCode(e.target.value)}
-                        className="input"
-                        inputMode="numeric"
-                        placeholder="6-digit verification code"
-                        required
-                      />
-                    </label>
+                      <OtpInput value={otpCode} onChange={setOtpCode} ariaLabel="WhatsApp OTP" />
+                    </div>
                   )}
 
                   {notice && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{notice}</p>}
@@ -432,7 +426,7 @@ export function LoginPage(): JSX.Element {
             )}
 
             <div className="mt-6 text-center">
-              <Link to="/customer/home" className="text-sm font-semibold text-brand-700 hover:underline">
+              <Link to="/" className="text-sm font-semibold text-brand-700 hover:underline">
                 Browse the shop without signing in →
               </Link>
             </div>

@@ -55,30 +55,46 @@ export function ProductCard({ product }: { product: Product }): JSX.Element {
     }
   };
 
+  const handlePointerMove = (event: React.MouseEvent<HTMLElement>): void => {
+    if (!isRecommended) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty("--mx", `${event.clientX - rect.left}px`);
+    event.currentTarget.style.setProperty("--my", `${event.clientY - rect.top}px`);
+  };
+
   return (
     <motion.article
       whileHover={{ y: -6 }}
+      whileTap={{ scale: 0.98 }}
+      onMouseMove={handlePointerMove}
       transition={{ type: "spring", stiffness: 260, damping: 20 }}
       className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-soft md:block md:rounded-[30px] md:shadow-[0_18px_44px_rgba(78,58,31,0.1)] ${
-        isRecommended ? "border-[#e9c86e] md:shadow-[0_22px_54px_rgba(212,175,55,0.18)]" : "border-gray-100 md:border-white/70"
+        isRecommended
+          ? "spotlight-card border-[#e9c86e] ring-1 ring-[#e9c86e]/40 md:shadow-[0_22px_54px_rgba(212,175,55,0.2)]"
+          : "border-gray-100 md:border-white/70"
       }`}
     >
       {/* Mobile-first compact 2-col card (< 768px) */}
       <div className="flex h-full flex-col md:hidden">
         <div className="relative aspect-square w-full overflow-hidden bg-[#f8f2e7]">
-          <Link to={`/product/${product.id}`} className="block h-full w-full">
+          <Link to={`/product/${product.slug || product.id}`} className="block h-full w-full">
             <img
               src={product.image}
-              alt={product.name}
+              alt={`${product.brand ? `${product.brand} ` : ""}${product.name} — Buy in Tirupati | The Happy Pets`}
               loading="lazy"
               decoding="async"
               className="h-full w-full object-cover"
             />
           </Link>
           {product.discount ? (
-            <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-[#D4AF37] px-2 py-0.5 text-[10px] font-bold text-[#17324a]">
+            <motion.span
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 460, damping: 22 }}
+              className="pointer-events-none absolute left-2 top-2 rounded-full bg-[#D4AF37] px-2 py-0.5 text-[10px] font-bold text-[#17324a]"
+            >
               {product.discount}% OFF
-            </span>
+            </motion.span>
           ) : null}
           <FavoriteButton
             productId={product.id}
@@ -87,7 +103,7 @@ export function ProductCard({ product }: { product: Product }): JSX.Element {
         </div>
 
         <div className="flex flex-1 flex-col gap-1.5 p-2.5">
-          <Link to={`/product/${product.id}`} className="flex flex-col gap-1">
+          <Link to={`/product/${product.slug || product.id}`} className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-1">
               <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 {product.brand || getCategoryLabel(product.category)}
@@ -174,11 +190,11 @@ export function ProductCard({ product }: { product: Product }): JSX.Element {
         >
           {adding ? "…" : cartQty > 0 ? `+${cartQty}` : "+"}
         </button>
-        <Link to={`/product/${product.id}`} className="block">
+        <Link to={`/product/${product.slug || product.id}`} className="block">
           <div className="relative overflow-hidden bg-[#f8f2e7]">
             <img
               src={product.image}
-              alt={product.name}
+              alt={`${product.brand ? `${product.brand} ` : ""}${product.name} — Buy in Tirupati | The Happy Pets`}
               loading="lazy"
               decoding="async"
               className="h-44 w-full object-cover transition duration-500 group-hover:scale-[1.04] sm:h-48 md:h-60"

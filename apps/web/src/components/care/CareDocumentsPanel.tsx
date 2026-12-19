@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { OtpInput } from "@/components/common/OtpInput";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePetProfile } from "@/contexts/PetProfileContext";
 import {
@@ -415,21 +416,13 @@ export function CareDocumentsPanel(): JSX.Element {
             </div>
 
             {otpSent && !verifiedPhone && (
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="Enter 6-digit OTP"
-                  className="input w-44 bg-white text-base font-bold tracking-widest sm:text-sm"
-                />
+              <div className="flex flex-wrap items-center gap-2.5">
+                <OtpInput value={otpCode} onChange={setOtpCode} ariaLabel="WhatsApp verification OTP" />
                 <button
                   type="button"
                   disabled={verifyingOtp}
                   onClick={() => void handleVerifyOtp()}
-                  className="btn-primary px-4 py-2 text-xs font-extrabold"
+                  className="btn-primary pressable px-4 py-2 text-xs font-extrabold"
                 >
                   {verifyingOtp ? "Verifying…" : "Verify OTP"}
                 </button>

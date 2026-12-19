@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageTransition } from "@/components/common/PageTransition";
+import { Accordion } from "@/components/common/Accordion";
 import { EmptyState } from "@/components/common/EmptyState";
 import { FeedingGuidePanel } from "@/components/care/FeedingGuidePanel";
 import { Navbar } from "@/components/layout/Navbar";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { ProductCard } from "@/components/products/ProductCard";
 import { FavoriteButton } from "@/components/products/FavoriteButton";
 import { StarIcon } from "@/components/common/Icons";
@@ -152,6 +154,13 @@ export function ProductDetailPage(): JSX.Element {
   );
 
   useEffect(() => {
+    if (!product?.slug || !id) return;
+    if (id !== product.slug) {
+      navigate(`/product/${product.slug}`, { replace: true });
+    }
+  }, [id, navigate, product?.slug]);
+
+  useEffect(() => {
     setActiveImage(product?.gallery?.[0] ?? product?.image ?? "");
   }, [product]);
 
@@ -171,7 +180,7 @@ export function ProductDetailPage(): JSX.Element {
             description="The product you tried to open no longer exists in the current catalog."
           />
           <div className="mt-4 text-center">
-            <button onClick={() => navigate("/customer/home")} className="btn-primary">
+            <button onClick={() => navigate("/")} className="btn-primary">
               Go Back Home
             </button>
           </div>
@@ -220,7 +229,7 @@ export function ProductDetailPage(): JSX.Element {
       <main className="mx-auto flex max-w-7xl flex-col gap-5 px-3 pt-4 pb-28 md:gap-8 md:px-6 md:py-8 md:pb-8">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-muted">
-          <Link to="/customer/home" className="hover:text-brand-700">Home</Link>
+          <Link to="/" className="hover:text-brand-700">Home</Link>
           <span>›</span>
           <Link to={getCategoryPath(product.category)} className="hover:text-brand-700">
             {getCategoryLabel(product.category)}
@@ -240,7 +249,9 @@ export function ProductDetailPage(): JSX.Element {
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.25 }}
                 src={activeImage}
-                alt={product.name}
+                alt={`${product.brand ? `${product.brand} ` : ""}${product.name} — Buy in Tirupati | The Happy Pets`}
+                fetchPriority="high"
+                decoding="async"
                 className="h-[280px] w-full object-cover sm:h-[360px] md:h-[460px]"
               />
               {gallery.length > 1 ? (
@@ -430,25 +441,17 @@ export function ProductDetailPage(): JSX.Element {
           </section>
         ) : null}
 
-        {/* Compact Feeding Guide Accordion */}
-        <details className="card group p-4 sm:p-5">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-extrabold text-ink sm:text-base">
-            <span>🥣 Feeding Guide for {product.name}</span>
-            <span className="text-xs font-bold text-brand-700 transition-transform group-open:rotate-180">
-              ▼
-            </span>
-          </summary>
-          <div className="mt-4 border-t border-gray-100 pt-4">
-            <FeedingGuidePanel
-              compact
-              productId={product.id}
-              productCompanyId={product.companyId}
-              productName={product.name}
-              kcalPer100g={product.feedingKcalPer100g}
-              productNotes={product.feedingNotes}
-            />
-          </div>
-        </details>
+        {/* Smooth CSS Grid Feeding Guide Accordion */}
+        <Accordion title={`🥣 Feeding Guide for ${product.name}`}>
+          <FeedingGuidePanel
+            compact
+            productId={product.id}
+            productCompanyId={product.companyId}
+            productName={product.name}
+            kcalPer100g={product.feedingKcalPer100g}
+            productNotes={product.feedingNotes}
+          />
+        </Accordion>
 
         {/* Smart Sliding-Window Recommendations */}
         {smartRecommendations.items.length ? (
@@ -503,6 +506,7 @@ export function ProductDetailPage(): JSX.Element {
           {isExpired ? "Expired" : isOutOfStock ? "Out of Stock" : "🛒 Add to Cart"}
         </button>
       </div>
+      <SiteFooter />
     </PageTransition>
   );
 }

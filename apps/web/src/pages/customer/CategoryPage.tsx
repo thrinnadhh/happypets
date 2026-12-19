@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Navbar } from "@/components/layout/Navbar";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { ProductCard } from "@/components/products/ProductCard";
 import { useCatalog } from "@/contexts/CatalogContext";
 import { calculateDiscountedPrice } from "@/lib/commerce";
@@ -45,6 +46,16 @@ export function CategoryPage(): JSX.Element {
 
   const categoryProducts = useMemo(() => {
     if (!category) return [];
+    if (category === "Treats") {
+      return sortProductsByPosition(
+        products.filter(
+          (p) =>
+            p.category === "Treats" ||
+            (p.productType ?? "").toLowerCase().includes("treat") ||
+            (p.name ?? "").toLowerCase().includes("treat"),
+        ),
+      );
+    }
     return sortProductsByPosition(products.filter((p) => p.category === category));
   }, [category, products]);
 
@@ -88,7 +99,7 @@ export function CategoryPage(): JSX.Element {
             description="That category route does not match the current HappyPets catalog."
           />
           <div className="mt-4 text-center">
-            <Link to="/customer/home" className="btn-primary">Return Home</Link>
+            <Link to="/" className="btn-primary">Return Home</Link>
           </div>
         </main>
       </PageTransition>
@@ -122,7 +133,7 @@ export function CategoryPage(): JSX.Element {
               </h1>
               <p className="mt-2 max-w-xl text-xs text-white/85 sm:text-sm md:mt-3 md:text-base">{categoryCopy[category]}</p>
               <div className="mt-4 flex flex-wrap gap-2.5 md:mt-6 md:gap-3">
-                <Link to="/customer/home" className="rounded-xl bg-white px-4 py-2 text-xs font-bold text-brand-700 shadow-glow transition hover:scale-105 md:px-5 md:py-2.5 md:text-sm">
+                <Link to="/" className="rounded-xl bg-white px-4 py-2 text-xs font-bold text-brand-700 shadow-glow transition hover:scale-105 md:px-5 md:py-2.5 md:text-sm">
                   ← Back Home
                 </Link>
                 <a href="#products" className="rounded-xl border-2 border-white/40 bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/20 md:px-5 md:py-2.5 md:text-sm">
@@ -397,11 +408,26 @@ export function CategoryPage(): JSX.Element {
           </div>
 
           {filteredProducts.length ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 md:gap-4 xl:grid-cols-3 2xl:grid-cols-4">
-              {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
+            <motion.div
+              layout
+              className="grid grid-cols-2 gap-3 sm:grid-cols-2 md:gap-4 xl:grid-cols-3 2xl:grid-cols-4"
+            >
+              <AnimatePresence mode="popLayout">
+                {filteredProducts.map((product) => (
+                  <motion.div
+                    key={product.id}
+                    layout
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.94 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="h-full"
+                  >
+                    <ProductCard product={product} />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </motion.div>
           ) : (
             <EmptyState
               icon={categoryEmojis[category]}
@@ -411,6 +437,7 @@ export function CategoryPage(): JSX.Element {
           )}
         </section>
       </main>
+      <SiteFooter />
     </PageTransition>
   );
 }

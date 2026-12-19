@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
-import { CloseIcon } from "@/components/common/Icons";
+import { BottomSheet } from "@/components/common/BottomSheet";
+import { FloatingInput } from "@/components/common/FloatingInput";
 import { CareDocumentsPanel } from "@/components/care/CareDocumentsPanel";
 import { FeedingGuidePanel } from "@/components/care/FeedingGuidePanel";
 import { PetHealthChecker } from "@/components/care/PetHealthChecker";
@@ -117,76 +118,49 @@ export function PetProfileDrawer(): JSX.Element {
   };
 
   return (
-    <AnimatePresence>
-      {drawerOpen && (
-        <>
-          <motion.button
+    <BottomSheet
+      open={drawerOpen}
+      onClose={closeDrawer}
+      title={activePet ? `🐾 ${activePet.pet_name}'s Care Hub` : "🐾 Add Your Pet"}
+      subtitle="Personalize rankings, daily feeding portions & quick health checks."
+    >
+      {/* Tabs with sliding underline sweep */}
+      <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-gray-200 bg-white px-4 pt-1 sm:px-5">
+        {[
+          { key: "profile" as const, label: "My Pets" },
+          { key: "feeding" as const, label: "Feeding" },
+          { key: "health" as const, label: "Health" },
+          { key: "docs" as const, label: "PDFs" },
+        ].map((t) => (
+          <button
+            key={t.key}
             type="button"
-            aria-label="Close Pet Hub"
-            onClick={closeDrawer}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-sm"
-          />
-          <motion.aside
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col bg-page shadow-2xl"
+            onClick={() => openDrawer(t.key)}
+            className={`pressable relative px-3 py-2.5 text-xs font-extrabold transition-colors ${
+              drawerTab === t.key ? "text-brand-800" : "text-muted hover:text-ink"
+            }`}
           >
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-brand-100 bg-white px-4 py-3.5 sm:px-5">
-              <div>
-                <p className="text-base font-extrabold text-ink">
-                  {activePet ? `🐾 ${activePet.pet_name}'s Care Hub` : "🐾 Add Your Pet"}
-                </p>
-                <p className="text-[11px] text-muted">
-                  Personalize rankings, daily feeding portions &amp; quick health checks.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closeDrawer}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 text-muted hover:bg-brand-50 hover:text-brand-700"
-              >
-                <CloseIcon />
-              </button>
-            </div>
+            {t.label}
+            {drawerTab === t.key && (
+              <motion.span
+                layoutId="drawerTabUnderline"
+                transition={{ duration: 0.22, ease: [0.3, 0.9, 0.3, 1] }}
+                className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-brand-600"
+              />
+            )}
+          </button>
+        ))}
+        <Link
+          to="/pet-care"
+          onClick={closeDrawer}
+          className="ml-auto text-[11px] font-bold text-brand-700 hover:underline"
+        >
+          Full Page →
+        </Link>
+      </div>
 
-            {/* Tabs */}
-            <div className="flex items-center gap-1.5 border-b border-gray-200 bg-white px-4 py-2 sm:px-5">
-              {[
-                { key: "profile" as const, label: "My Pets" },
-                { key: "feeding" as const, label: "Feeding" },
-                { key: "health" as const, label: "Health" },
-                { key: "docs" as const, label: "PDFs" },
-              ].map((t) => (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => openDrawer(t.key)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    drawerTab === t.key
-                      ? "bg-brand-gradient text-ink shadow-glow-sm"
-                      : "text-muted hover:bg-gray-100 hover:text-ink"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-              <Link
-                to="/pet-care"
-                onClick={closeDrawer}
-                className="ml-auto text-[11px] font-bold text-brand-700 hover:underline"
-              >
-                Full Page →
-              </Link>
-            </div>
-
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+      {/* Body */}
+      <div className="space-y-4 p-4 sm:p-5">
               {drawerTab === "profile" && (
                 <>
                   {/* Saved Pets Switcher */}
@@ -286,20 +260,16 @@ export function PetProfileDrawer(): JSX.Element {
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="block space-y-1">
-                        <span className="text-xs font-bold text-ink">Pet Name *</span>
-                        <input
-                          type="text"
-                          value={petName}
-                          onChange={(e) => setPetName(e.target.value)}
-                          placeholder="e.g. Bruno"
-                          className="input w-full bg-white text-base sm:text-sm"
-                          required
-                        />
-                      </label>
+                      <FloatingInput
+                        label="Pet Name *"
+                        type="text"
+                        value={petName}
+                        onChange={(e) => setPetName(e.target.value)}
+                        required
+                      />
 
                       <label className="block space-y-1">
-                        <span className="text-xs font-bold text-ink">Pet Type *</span>
+                        <span className="text-[11px] font-bold text-muted">Pet Type *</span>
                         <select
                           value={petType}
                           onChange={(e) => setPetType(e.target.value as PetSpecies)}
@@ -313,19 +283,15 @@ export function PetProfileDrawer(): JSX.Element {
                         </select>
                       </label>
 
-                      <label className="block space-y-1">
-                        <span className="text-xs font-bold text-ink">Breed (optional)</span>
-                        <input
-                          type="text"
-                          value={breed}
-                          onChange={(e) => setBreed(e.target.value)}
-                          placeholder="e.g. Golden Retriever, Persian"
-                          className="input w-full bg-white text-base sm:text-sm"
-                        />
-                      </label>
+                      <FloatingInput
+                        label="Breed (optional)"
+                        type="text"
+                        value={breed}
+                        onChange={(e) => setBreed(e.target.value)}
+                      />
 
                       <label className="block space-y-1">
-                        <span className="text-xs font-bold text-ink">Life Stage</span>
+                        <span className="text-[11px] font-bold text-muted">Life Stage</span>
                         <select
                           value={lifeStage}
                           onChange={(e) => setLifeStage(e.target.value as PetLifeStage)}
@@ -337,30 +303,22 @@ export function PetProfileDrawer(): JSX.Element {
                         </select>
                       </label>
 
-                      <label className="block space-y-1">
-                        <span className="text-xs font-bold text-ink">Weight (kg)</span>
-                        <input
-                          type="number"
-                          step="0.1"
-                          min="0.01"
-                          value={weightKg}
-                          onChange={(e) => setWeightKg(e.target.value)}
-                          placeholder="e.g. 12"
-                          className="input w-full bg-white text-base sm:text-sm"
-                        />
-                      </label>
+                      <FloatingInput
+                        label="Weight (kg)"
+                        type="number"
+                        step="0.1"
+                        min="0.01"
+                        value={weightKg}
+                        onChange={(e) => setWeightKg(e.target.value)}
+                      />
 
-                      <label className="block space-y-1">
-                        <span className="text-xs font-bold text-ink">Age (months)</span>
-                        <input
-                          type="number"
-                          min="0"
-                          value={ageMonths}
-                          onChange={(e) => setAgeMonths(e.target.value)}
-                          placeholder="e.g. 18"
-                          className="input w-full bg-white text-base sm:text-sm"
-                        />
-                      </label>
+                      <FloatingInput
+                        label="Age (months)"
+                        type="number"
+                        min="0"
+                        value={ageMonths}
+                        onChange={(e) => setAgeMonths(e.target.value)}
+                      />
                     </div>
 
                     <label className="block space-y-1">
@@ -431,10 +389,7 @@ export function PetProfileDrawer(): JSX.Element {
               {drawerTab === "feeding" && <FeedingGuidePanel compact />}
               {drawerTab === "health" && <PetHealthChecker />}
               {drawerTab === "docs" && <CareDocumentsPanel />}
-            </div>
-          </motion.aside>
-        </>
-      )}
-    </AnimatePresence>
+      </div>
+    </BottomSheet>
   );
 }

@@ -28,7 +28,15 @@ export function FavoriteButton({
       } ${className}`}
       aria-label={active ? "Remove from favorites" : "Add to favorites"}
     >
-      <HeartIcon filled={active} />
+      <motion.span
+        key={active ? "filled" : "empty"}
+        initial={{ scale: 0.72 }}
+        animate={{ scale: 1 }}
+        transition={{ type: "spring", stiffness: 500, damping: 18 }}
+        className="inline-flex"
+      >
+        <HeartIcon filled={active} />
+      </motion.span>
     </motion.button>
   );
 }

@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Navbar } from "@/components/layout/Navbar";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { HeroPetOverlay, HomepagePetStage, WalkingPetTreatsStrip } from "@/components/pet-stage/HomepagePetStage";
 import { ProductCard } from "@/components/products/ProductCard";
 import { useCatalog } from "@/contexts/CatalogContext";
@@ -69,13 +70,17 @@ function ProductRail({
 
       {products.length ? (
         <div className="mt-3 flex items-stretch snap-x snap-mandatory gap-3 overflow-x-auto pb-1 no-scrollbar md:mt-4 md:pb-2">
-          {products.map((product) => (
-            <div
+          {products.map((product, idx) => (
+            <motion.div
               key={product.id}
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: 0.28, delay: Math.min(idx, 5) * 0.045, ease: [0.22, 1, 0.36, 1] }}
               className="flex w-[46%] min-w-[158px] max-w-[188px] shrink-0 snap-start md:block md:w-auto md:min-w-[220px] md:max-w-[220px]"
             >
               <ProductCard product={product} />
-            </div>
+            </motion.div>
           ))}
         </div>
       ) : (
@@ -318,7 +323,7 @@ export function CustomerHomePage(): JSX.Element {
     const trimmed = searchQuery.trim();
     if (!trimmed) return;
     if (searchResults.length > 0) {
-      navigate(`/product/${searchResults[0].id}`);
+      navigate(`/product/${searchResults[0].slug || searchResults[0].id}`);
     } else {
       navigate(`/request-product?q=${encodeURIComponent(trimmed)}`);
     }
@@ -354,7 +359,7 @@ export function CustomerHomePage(): JSX.Element {
                   {searchResults.map((product) => (
                     <Link
                       key={product.id}
-                      to={`/product/${product.id}`}
+                      to={`/product/${product.slug || product.id}`}
                       className="flex items-center justify-between gap-3 rounded-xl p-2.5 transition hover:bg-brand-50/60"
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -559,7 +564,23 @@ export function CustomerHomePage(): JSX.Element {
         <WalkingPetTreatsStrip />
 
         {loading ? (
-          <Loader label="Loading storefront…" />
+          <section className="card p-3.5 sm:p-5 md:p-6" aria-label="Loading products">
+            <div className="skeleton h-5 w-40" />
+            <div className="mt-3 flex gap-3 overflow-hidden md:mt-4">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="w-[46%] min-w-[158px] max-w-[188px] shrink-0 space-y-2 md:min-w-[220px]"
+                >
+                  <div className="skeleton aspect-square w-full rounded-2xl" />
+                  <div className="skeleton h-3 w-16" />
+                  <div className="skeleton h-4 w-full" />
+                  <div className="skeleton h-4 w-24" />
+                  <div className="skeleton h-9 w-full rounded-xl" />
+                </div>
+              ))}
+            </div>
+          </section>
         ) : (
           <>
             {activePet && !browsingAllPets && personalizedProducts.length > 0 && (
@@ -611,6 +632,7 @@ export function CustomerHomePage(): JSX.Element {
           </>
         )}
       </main>
+      <SiteFooter />
     </PageTransition>
   );
 }

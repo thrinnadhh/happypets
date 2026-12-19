@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { CareDocumentsPanel } from "@/components/care/CareDocumentsPanel";
 import { FeedingGuidePanel } from "@/components/care/FeedingGuidePanel";
 import { PetHealthChecker } from "@/components/care/PetHealthChecker";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Navbar } from "@/components/layout/Navbar";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { usePetProfile } from "@/contexts/PetProfileContext";
 import { PET_SPECIES_OPTIONS } from "@/types";
 
@@ -39,41 +41,37 @@ export function PetCareHubPage(): JSX.Element {
             >
               {activePet ? "Edit / Switch Pet" : "+ Add Your Pet"}
             </button>
-            <Link to="/customer/home" className="btn-primary px-4 py-2 text-xs font-bold">
+            <Link to="/" className="btn-primary px-4 py-2 text-xs font-bold">
               Shop for {activePet ? activePet.pet_name : "Pets"}
             </Link>
           </div>
         </div>
 
-        {/* Mode toggle */}
-        <div className="inline-flex w-fit rounded-xl border border-gray-200 bg-white p-1 shadow-sm">
-          <button
-            type="button"
-            onClick={() => setTab("feeding")}
-            className={`rounded-lg px-4 py-2 text-xs font-extrabold transition sm:text-sm ${
-              tab === "feeding" ? "bg-brand-gradient text-ink shadow-glow-sm" : "text-muted hover:text-ink"
-            }`}
-          >
-            🥣 Feeding Guidelines
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("health")}
-            className={`rounded-lg px-4 py-2 text-xs font-extrabold transition sm:text-sm ${
-              tab === "health" ? "bg-brand-gradient text-ink shadow-glow-sm" : "text-muted hover:text-ink"
-            }`}
-          >
-            🩺 Fever, Ticks &amp; Health Check
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("docs")}
-            className={`rounded-lg px-4 py-2 text-xs font-extrabold transition sm:text-sm ${
-              tab === "docs" ? "bg-brand-gradient text-ink shadow-glow-sm" : "text-muted hover:text-ink"
-            }`}
-          >
-            📄 PDFs &amp; Write Guide
-          </button>
+        {/* Mode toggle with sliding underline sweep */}
+        <div className="flex gap-1 overflow-x-auto border-b border-gray-200 pb-0 no-scrollbar">
+          {[
+            { key: "feeding" as const, label: "🥣 Feeding Guidelines" },
+            { key: "health" as const, label: "🩺 Fever, Ticks & Health Check" },
+            { key: "docs" as const, label: "📄 PDFs & Write Guide" },
+          ].map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setTab(item.key)}
+              className={`pressable relative shrink-0 px-3.5 py-2.5 text-xs font-extrabold transition-colors sm:text-sm ${
+                tab === item.key ? "text-brand-800" : "text-muted hover:text-ink"
+              }`}
+            >
+              {item.label}
+              {tab === item.key && (
+                <motion.span
+                  layoutId="careHubTabUnderline"
+                  transition={{ duration: 0.24, ease: [0.3, 0.9, 0.3, 1] }}
+                  className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-brand-600"
+                />
+              )}
+            </button>
+          ))}
         </div>
 
         {tab === "feeding" ? (
@@ -84,6 +82,7 @@ export function PetCareHubPage(): JSX.Element {
           <CareDocumentsPanel />
         )}
       </main>
+      <SiteFooter />
     </PageTransition>
   );
 }

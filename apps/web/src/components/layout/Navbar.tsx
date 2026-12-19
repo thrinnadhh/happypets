@@ -10,7 +10,7 @@ import { PetProfileDrawer } from "@/components/care/PetProfileDrawer";
 import { CustomerSidebar } from "@/components/layout/CustomerSidebar";
 
 const links = [
-  { to: "/customer/home", label: "Home" },
+  { to: "/", label: "Home" },
   { to: "/grooming", label: "Grooming" },
   { to: "/history", label: "History" },
   { to: "/cart", label: "Cart" },
@@ -27,7 +27,6 @@ export function Navbar(): JSX.Element {
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isVisible, setIsVisible] = useState(true);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -35,37 +34,28 @@ export function Navbar(): JSX.Element {
   }, [location.pathname]);
 
   useEffect(() => {
-    let lastScrollY = window.scrollY;
-
     const handleScroll = (): void => {
-      const currentScrollY = window.scrollY;
-      setScrolled(currentScrollY > 12);
-
-      if (currentScrollY < 24 || currentScrollY < lastScrollY) {
-        setIsVisible(true);
-      } else if (currentScrollY > lastScrollY && currentScrollY > 80) {
-        setIsVisible(false);
-      }
-      lastScrollY = currentScrollY;
+      setScrolled(window.scrollY > 40);
     };
-
+    handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   return (
     <>
-      <motion.header
-        initial={{ opacity: 0, y: -12 }}
-        animate={{ opacity: isVisible ? 1 : 0, y: isVisible ? 0 : -100 }}
-        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        className={`sticky top-0 z-20 border-b transition-all duration-300 ${
+      <header
+        className={`sticky top-0 z-20 border-b transition-all duration-200 ${
           scrolled
             ? "border-brand-100 bg-white/95 shadow-soft backdrop-blur-xl"
-            : "border-transparent bg-white/80 backdrop-blur-md"
+            : "border-transparent bg-white/85 backdrop-blur-md"
         }`}
       >
-        <div className="mx-auto flex max-w-[1500px] items-center justify-between px-3 py-2 md:px-6 md:py-3">
+        <div
+          className={`mx-auto flex max-w-[1500px] items-center justify-between px-3 transition-all duration-200 md:px-6 ${
+            scrolled ? "py-1.5 md:py-2" : "py-2 md:py-3"
+          }`}
+        >
           {/* Left: Menu + Logo */}
           <div className="flex items-center gap-2.5 md:gap-3">
             <button
@@ -79,7 +69,7 @@ export function Navbar(): JSX.Element {
 
             <button
               type="button"
-              onClick={() => navigate("/customer/home")}
+              onClick={() => navigate("/")}
               className="flex cursor-pointer items-center gap-2.5"
             >
               <div
@@ -148,7 +138,7 @@ export function Navbar(): JSX.Element {
             )}
           </div>
         </div>
-      </motion.header>
+      </header>
 
       <CustomerSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <PetProfileDrawer />
@@ -162,7 +152,7 @@ export function Navbar(): JSX.Element {
         >
           <div className="grid grid-cols-5">
             {[
-              { to: "/customer/home", label: "Home", icon: "🏠" },
+              { to: "/", label: "Home", icon: "🏠" },
               { to: "/category/treats", label: "Treats", icon: "🦴" },
               { to: "/grooming", label: "Grooming", icon: "✂️" },
               { to: "/cart", label: "Cart", icon: "🛒", badge: itemCount },
@@ -180,9 +170,15 @@ export function Navbar(): JSX.Element {
                 <span className="relative text-base leading-none">
                   {item.icon}
                   {item.badge && item.badge > 0 ? (
-                    <span className="badge absolute -right-2.5 -top-1.5 !h-4 !min-w-4 !px-1 !text-[9px]">
+                    <motion.span
+                      key={item.badge}
+                      initial={{ scale: 0.6 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: "spring", stiffness: 520, damping: 20 }}
+                      className="badge absolute -right-2.5 -top-1.5 !h-4 !min-w-4 !px-1 !text-[9px]"
+                    >
                       {item.badge}
-                    </span>
+                    </motion.span>
                   ) : null}
                 </span>
                 <span>{item.label}</span>
@@ -210,7 +206,15 @@ function FavoritesBtn({ count }: { count: number }): JSX.Element {
     >
       <HeartIcon />
       {count > 0 && (
-        <span className="badge absolute -right-1 -top-1 md:-right-1.5 md:-top-1.5">{count}</span>
+        <motion.span
+          key={count}
+          initial={{ scale: 0.6 }}
+          animate={{ scale: 1 }}
+          transition={{ type: "spring", stiffness: 520, damping: 20 }}
+          className="badge absolute -right-1 -top-1 md:-right-1.5 md:-top-1.5"
+        >
+          {count}
+        </motion.span>
       )}
     </NavLink>
   );
@@ -231,7 +235,15 @@ function CartBtn({ count }: { count: number }): JSX.Element {
     >
       <CartIcon />
       {count > 0 && (
-        <span className="badge absolute -right-1 -top-1 md:-right-1.5 md:-top-1.5">{count}</span>
+        <motion.span
+          key={count}
+          initial={{ scale: 0.6 }}
+          animate={{ scale: 1 }}
+          transition={{ type: "spring", stiffness: 520, damping: 20 }}
+          className="badge absolute -right-1 -top-1 md:-right-1.5 md:-top-1.5"
+        >
+          {count}
+        </motion.span>
       )}
     </NavLink>
   );
