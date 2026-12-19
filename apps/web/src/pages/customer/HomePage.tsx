@@ -199,7 +199,7 @@ function BannerSlider({
             </div>
           </div>
         </div>
-        <HeroOctopus onPhaseChange={setOctoPhase} />
+        <HeroOctopus onPhaseChange={setOctoPhase} onTossTreat={onTossTreat} />
         <HeroPetOverlay tossTrigger={tossTrigger} onTossTreat={onTossTreat} />
       </section>
     );
