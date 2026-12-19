@@ -325,7 +325,7 @@ export function CustomerHomePage(): JSX.Element {
       { label: "Pet Food", to: "/category/dog" },
       { label: "Treats", to: "/category/treats" },
       { label: "Toys", to: "/category/dog" },
-      { label: "Request a Product", to: "/request-product" },
+      { label: "Product not found? | Request the product", to: "/request-product" },
       { label: "Requested Products", to: "/requested-products" },
       { label: "Cat Food", to: "/category/cat" },
       { label: "Pet Care Guide", to: "/pet-care" },
@@ -457,17 +457,17 @@ export function CustomerHomePage(): JSX.Element {
                 <div className="flex flex-col items-center justify-between gap-3 py-4 text-center sm:flex-row sm:text-left px-2">
                   <div>
                     <p className="text-sm font-bold text-ink">
-                      No products found for &ldquo;{searchQuery.trim()}&rdquo;
+                      Product not found | Request the product
                     </p>
                     <p className="text-xs text-muted">
-                      Tell us what you&apos;re looking for and we&apos;ll try to stock it for you.
+                      Couldn&apos;t find &ldquo;{searchQuery.trim()}&rdquo;? Tell us and we&apos;ll stock it for you.
                     </p>
                   </div>
                   <Link
                     to={`/request-product?q=${encodeURIComponent(searchQuery.trim())}`}
-                    className="btn-primary shrink-0 px-4 py-2 text-xs"
+                    className="btn-primary pressable shrink-0 px-4 py-2 text-xs"
                   >
-                    + Request This Product
+                    Request the Product →
                   </Link>
                 </div>
               )}

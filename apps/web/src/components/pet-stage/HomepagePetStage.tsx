@@ -45,6 +45,7 @@ const ZONE_POSITION: Record<string, string> = {
   "hero-top-right": "right-2 top-2 sm:right-[10%] sm:top-5",
   "hero-left": "left-2 bottom-1 sm:left-4 sm:bottom-2",
   "hero-right": "right-5 bottom-9 sm:left-[52%] sm:right-auto sm:top-[52%] sm:bottom-auto sm:-translate-x-1/2 sm:-translate-y-1/2",
+  "hero-above-dog": "right-7 top-3 sm:left-[53%] sm:right-auto sm:top-2 sm:-translate-x-1/2",
   "hero-bottom-right": "right-3 bottom-1 sm:right-6 sm:bottom-2",
 };
 
@@ -53,11 +54,13 @@ const ZONE_COORDS: Record<string, { x: number; y: number }> = {
   "hero-top-right": { x: 84, y: 22 },
   "hero-left": { x: 11, y: 74 },
   "hero-right": { x: 52, y: 48 },
+  "hero-above-dog": { x: 53, y: 16 },
   "hero-bottom-right": { x: 88, y: 76 },
 };
 
 const ARRIVAL_DELAYS: Record<string, number> = {
   "hero-right": 400,
+  "hero-above-dog": 430,
   "hero-left": 450,
   "hero-top-right": 470,
   "hero-bottom-right": 500,
