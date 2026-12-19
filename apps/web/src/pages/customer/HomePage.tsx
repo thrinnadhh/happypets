@@ -118,12 +118,10 @@ function BannerSlider({
   banners,
   tossTrigger,
   onTossTreat,
-  isSucking = false,
 }: {
   banners: Banner[];
   tossTrigger: number;
   onTossTreat: () => void;
-  isSucking?: boolean;
 }): JSX.Element {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -160,70 +158,10 @@ function BannerSlider({
             <span className="inline-block rounded-full bg-[#f48668]/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#b84c32] sm:px-3.5 sm:text-xs">
               🐾 Treats, Toys &amp; Joy
             </span>
-            <div className="mt-2.5 flex items-center gap-2 sm:mt-3 sm:gap-3">
-              <h1 className="text-[clamp(1.6rem,6.6vw,3.75rem)] font-extrabold leading-[1.08] tracking-tight text-[#4c2f1d]">
-                Every Treat,{" "}
-                <span className="block">Pure Joy! 🐾</span>
-              </h1>
-              {/* Baby elephant beside headline — inhales air synced with search bar letter deletion */}
-              <motion.div
-                className="relative shrink-0 select-none"
-                aria-hidden="true"
-                animate={
-                  isSucking
-                    ? { rotate: -8, scale: 1.07, y: -3 }
-                    : { rotate: 0, scale: 1, y: 0 }
-                }
-                transition={{ duration: 0.22, ease: "easeOut" }}
-              >
-                <img
-                  src="https://media.thehappypets.in/mascots/elephant-baby.webp"
-                  alt=""
-                  draggable={false}
-                  loading="eager"
-                  decoding="async"
-                  className="h-14 w-14 object-contain drop-shadow-[0_6px_12px_rgba(76,47,29,0.18)] sm:h-20 sm:w-20 md:h-24 md:w-24"
-                />
-                {/* Air-sucking streams funnelling directly into the raised trunk tip (upper-left ~11%, 19%) */}
-                <AnimatePresence>
-                  {isSucking && (
-                    <motion.svg
-                      viewBox="0 0 64 56"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.14 }}
-                      className="pointer-events-none absolute -left-8 -top-6 h-12 w-14 sm:-left-11 sm:-top-8 sm:h-16 sm:w-20"
-                      aria-hidden="true"
-                    >
-                      {[
-                        { d: "M 6 6 Q 28 16 54 44", delay: 0, sw: 2.2 },
-                        { d: "M 18 2 Q 36 18 56 44", delay: 0.09, sw: 2 },
-                        { d: "M 2 22 Q 24 28 53 45", delay: 0.17, sw: 1.8 },
-                      ].map((path, idx) => (
-                        <motion.path
-                          key={idx}
-                          d={path.d}
-                          fill="none"
-                          stroke="#38bdf8"
-                          strokeWidth={path.sw}
-                          strokeLinecap="round"
-                          strokeDasharray="10 18"
-                          initial={{ strokeDashoffset: 28, opacity: 0.2 }}
-                          animate={{ strokeDashoffset: [28, 0], opacity: [0.25, 0.95, 0.25] }}
-                          transition={{
-                            duration: 0.42,
-                            repeat: Infinity,
-                            delay: path.delay,
-                            ease: "linear",
-                          }}
-                        />
-                      ))}
-                    </motion.svg>
-                  )}
-                </AnimatePresence>
-              </motion.div>
-            </div>
+            <h1 className="mt-2.5 text-[clamp(1.6rem,6.6vw,3.75rem)] font-extrabold leading-[1.08] tracking-tight text-[#4c2f1d] sm:mt-3">
+              Every Treat,{" "}
+              <span className="block">Pure Joy! 🐾</span>
+            </h1>
             <p className="mt-2 max-w-md text-xs font-medium leading-relaxed text-[#6e4e3a] sm:mt-3 sm:text-base md:text-lg">
               Wholesome snacks, toys &amp; care for your best friends.
             </p>
@@ -462,15 +400,95 @@ export function CustomerHomePage(): JSX.Element {
         {/* Search Bar */}
         <section className="relative z-10">
           <form onSubmit={handleSearchSubmit} className="flex gap-2">
-            <div className="relative flex-1">
+            <div className="relative flex-1 overflow-visible">
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search ${typedText || "Pet Food"}|`}
-                className="input w-full bg-white py-3 pl-4 pr-10 text-sm shadow-soft"
+                placeholder={`Search ${typedText || "Pet Food"}`}
+                className="input w-full bg-white py-3 pl-4 pr-14 text-sm shadow-soft sm:pr-16"
                 aria-label="Search products"
               />
+
+              {/* Baby elephant positioned inside right side of search bar — sucks letters through trunk */}
+              {!searchQuery.trim() && (
+                <div
+                  className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 select-none sm:right-2.5"
+                  aria-hidden="true"
+                >
+                  <motion.div
+                    className="relative"
+                    animate={
+                      deleting
+                        ? { rotate: -6, scale: 1.08, x: -2 }
+                        : { rotate: 0, scale: 1, x: 0 }
+                    }
+                    transition={{ duration: 0.18, ease: "easeOut" }}
+                  >
+                    <img
+                      src="https://media.thehappypets.in/mascots/elephant-baby.webp"
+                      alt=""
+                      draggable={false}
+                      loading="eager"
+                      decoding="async"
+                      className="h-9 w-9 object-contain drop-shadow-[0_3px_6px_rgba(76,47,29,0.2)] sm:h-10 sm:w-10"
+                    />
+
+                    {/* Air-sucking wind streaks pulled straight from text into trunk tip */}
+                    <AnimatePresence>
+                      {deleting && (
+                        <>
+                          <motion.svg
+                            viewBox="0 0 44 24"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.12 }}
+                            className="pointer-events-none absolute -left-8 top-0 h-6 w-9 sm:-left-10 sm:w-11"
+                          >
+                            {[
+                              { d: "M 2 6 Q 20 8 40 11", delay: 0 },
+                              { d: "M 0 13 Q 20 13 40 12", delay: 0.08 },
+                              { d: "M 4 20 Q 22 18 40 13", delay: 0.16 },
+                            ].map((p, idx) => (
+                              <motion.path
+                                key={idx}
+                                d={p.d}
+                                fill="none"
+                                stroke="#38bdf8"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeDasharray="8 14"
+                                initial={{ strokeDashoffset: 22 }}
+                                animate={{ strokeDashoffset: [22, 0] }}
+                                transition={{
+                                  duration: 0.28,
+                                  repeat: Infinity,
+                                  delay: p.delay,
+                                  ease: "linear",
+                                }}
+                              />
+                            ))}
+                          </motion.svg>
+
+                          {/* Flying sucked letter pulled straight into the raised trunk opening */}
+                          {activePrompt.label[typedText.length] && (
+                            <motion.span
+                              key={`${promptIndex}-${typedText.length}`}
+                              initial={{ opacity: 0.95, x: -34, y: 2, scale: 1 }}
+                              animate={{ opacity: 0, x: 4, y: -4, scale: 0.25 }}
+                              transition={{ duration: 0.22, ease: "easeIn" }}
+                              className="pointer-events-none absolute left-0 top-1.5 text-xs font-extrabold text-brand-700"
+                            >
+                              {activePrompt.label[typedText.length]}
+                            </motion.span>
+                          )}
+                        </>
+                      )}
+                    </AnimatePresence>
+                  </motion.div>
+                </div>
+              )}
             </div>
             <button type="submit" className="btn-primary pressable px-5 py-3 text-sm">
               Search
@@ -541,7 +559,6 @@ export function CustomerHomePage(): JSX.Element {
           banners={sortedBanners}
           tossTrigger={tossTrigger}
           onTossTreat={() => setTossTrigger((c) => c + 1)}
-          isSucking={deleting && !searchQuery.trim()}
         />
 
         <CategoryChips />
