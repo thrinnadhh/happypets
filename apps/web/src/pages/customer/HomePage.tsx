@@ -6,6 +6,7 @@ import { PageTransition } from "@/components/common/PageTransition";
 import { Navbar } from "@/components/layout/Navbar";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { HeroPetOverlay, HomepagePetStage, WalkingPetTreatsStrip } from "@/components/pet-stage/HomepagePetStage";
+import { HeroOctopus, type OctopusPhase } from "@/components/pet-stage/HeroOctopus";
 import { ProductCard } from "@/components/products/ProductCard";
 import { useCatalog } from "@/contexts/CatalogContext";
 import { usePetProfile } from "@/contexts/PetProfileContext";
@@ -125,6 +126,7 @@ function BannerSlider({
 }): JSX.Element {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [octoPhase, setOctoPhase] = useState<OctopusPhase>("pointing-toss");
 
   useEffect(() => {
     if (!banners.length) { setActiveIndex(0); return; }
@@ -154,14 +156,30 @@ function BannerSlider({
         </div>
 
         <div className="relative z-10 flex min-h-[268px] items-center px-4 pb-14 pt-5 sm:h-[360px] sm:px-12 sm:pb-8 sm:pt-0 md:h-[430px] md:pl-20">
-          <div className="max-w-[63%] sm:max-w-lg">
-            <span className="inline-block rounded-full bg-[#f48668]/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#b84c32] sm:px-3.5 sm:text-xs">
+          <div className="max-w-[60%] sm:max-w-lg">
+            <motion.span
+              animate={
+                octoPhase === "adjusting-badge"
+                  ? { rotate: [-1.5, 1.5, -1, 0], x: [0, 3, -2, 0] }
+                  : { rotate: 0, x: 0 }
+              }
+              transition={{ duration: 0.9, ease: "easeInOut" }}
+              className="inline-block rounded-full bg-[#f48668]/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#b84c32] sm:px-3.5 sm:text-xs"
+            >
               🐾 Treats, Toys &amp; Joy
-            </span>
-            <h1 className="mt-2.5 text-[clamp(1.6rem,6.6vw,3.75rem)] font-extrabold leading-[1.08] tracking-tight text-[#4c2f1d] sm:mt-3">
+            </motion.span>
+            <motion.h1
+              animate={
+                octoPhase === "adjusting-title"
+                  ? { y: [0, -3, 2, 0], rotate: [0, -1, 1, 0] }
+                  : { y: 0, rotate: 0 }
+              }
+              transition={{ duration: 0.95, ease: "easeInOut" }}
+              className="mt-2.5 text-[clamp(1.6rem,6.6vw,3.75rem)] font-extrabold leading-[1.08] tracking-tight text-[#4c2f1d] sm:mt-3"
+            >
               Every Treat,{" "}
               <span className="block">Pure Joy! 🐾</span>
-            </h1>
+            </motion.h1>
             <p className="mt-2 max-w-md text-xs font-medium leading-relaxed text-[#6e4e3a] sm:mt-3 sm:text-base md:text-lg">
               Wholesome snacks, toys &amp; care for your best friends.
             </p>
@@ -181,6 +199,7 @@ function BannerSlider({
             </div>
           </div>
         </div>
+        <HeroOctopus onPhaseChange={setOctoPhase} />
         <HeroPetOverlay tossTrigger={tossTrigger} onTossTreat={onTossTreat} />
       </section>
     );
@@ -399,8 +418,8 @@ export function CustomerHomePage(): JSX.Element {
       <main className="mx-auto flex max-w-[1500px] flex-col gap-4 px-3 pt-3 pb-24 md:gap-6 md:px-6 md:py-8 md:pb-8">
         {/* Search Bar */}
         <section className="relative z-10">
-          <form onSubmit={handleSearchSubmit} className="flex gap-2">
-            <div className="relative flex-1 overflow-visible">
+          <form onSubmit={handleSearchSubmit} className="relative">
+            <div className="relative w-full overflow-visible">
               <input
                 type="search"
                 value={searchQuery}
@@ -490,9 +509,6 @@ export function CustomerHomePage(): JSX.Element {
                 </div>
               )}
             </div>
-            <button type="submit" className="btn-primary pressable px-5 py-3 text-sm">
-              Search
-            </button>
           </form>
 
           {normalizedSearch ? (
