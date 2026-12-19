@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { AdminFilterBar } from "@/components/admin/AdminFilterBar";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -17,6 +18,9 @@ export function AdminFeedingGuidelinesPage(): JSX.Element {
   const [rows, setRows] = useState<FeedingGuideline[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [filterPet, setFilterPet] = useState<string>("all");
+  const [filterStage, setFilterStage] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<string>("priority");
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
@@ -85,7 +89,25 @@ export function AdminFeedingGuidelinesPage(): JSX.Element {
     await load();
   };
 
-  const visible = filterPet === "all" ? rows : rows.filter((r) => r.pet_type === filterPet);
+  const visible = useMemo(
+    () =>
+      rows
+        .filter((r) => {
+          if (filterPet !== "all" && r.pet_type !== filterPet) return false;
+          if (filterStage !== "all" && r.life_stage !== filterStage) return false;
+          if (filterStatus === "active" && !r.is_active) return false;
+          if (filterStatus === "inactive" && r.is_active) return false;
+          return true;
+        })
+        .sort((a, b) => {
+          if (sortBy === "weight_asc") return a.min_weight_kg - b.min_weight_kg;
+          if (sortBy === "weight_desc") return b.max_weight_kg - a.max_weight_kg;
+          return a.priority_rank - b.priority_rank;
+        }),
+    [filterPet, filterStage, filterStatus, rows, sortBy],
+  );
+  const hasGuideFilters =
+    filterPet !== "all" || filterStage !== "all" || filterStatus !== "all" || sortBy !== "priority";
 
   return (
     <PageTransition className="min-h-screen bg-page">
@@ -97,16 +119,62 @@ export function AdminFeedingGuidelinesPage(): JSX.Element {
               <h1 className="text-2xl font-extrabold text-ink">Feeding Guidelines</h1>
               <p className="text-xs text-muted">Manage weight bands, daily grams, meals/day &amp; hydration hints.</p>
             </div>
-            <div className="flex gap-2">
-              <select value={filterPet} onChange={(e) => setFilterPet(e.target.value)} className="input bg-white text-xs">
-                <option value="all">All Pets</option>
-                {PET_SPECIES_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>{o.emoji} {o.label}</option>
-                ))}
-              </select>
-              <button type="button" onClick={() => openEdit()} className="btn-primary px-4 py-2 text-xs font-extrabold">+ Add Rule</button>
-            </div>
+            <button type="button" onClick={() => openEdit()} className="btn-primary px-4 py-2 text-xs font-extrabold">+ Add Rule</button>
           </div>
+
+          <AdminFilterBar
+            filters={[
+              {
+                id: "pet",
+                label: "Pet Type",
+                value: filterPet,
+                onChange: setFilterPet,
+                options: [
+                  { value: "all", label: "All Pets" },
+                  ...PET_SPECIES_OPTIONS.map((o) => ({ value: o.value, label: `${o.emoji} ${o.label}` })),
+                ],
+              },
+              {
+                id: "stage",
+                label: "Life Stage",
+                value: filterStage,
+                onChange: setFilterStage,
+                options: [
+                  { value: "all", label: "All Stages" },
+                  { value: "puppy_kitten", label: "Puppy / Kitten" },
+                  { value: "adult", label: "Adult" },
+                  { value: "senior", label: "Senior" },
+                ],
+              },
+              {
+                id: "status",
+                label: "Status",
+                value: filterStatus,
+                onChange: setFilterStatus,
+                options: [
+                  { value: "all", label: "All Statuses" },
+                  { value: "active", label: "Active" },
+                  { value: "inactive", label: "Inactive" },
+                ],
+              },
+            ]}
+            sortValue={sortBy}
+            onSortChange={setSortBy}
+            sortOptions={[
+              { value: "priority", label: "Priority Rank" },
+              { value: "weight_asc", label: "Weight: Min → Max" },
+              { value: "weight_desc", label: "Weight: Max → Min" },
+            ]}
+            shownCount={visible.length}
+            totalCount={rows.length}
+            hasActiveFilters={hasGuideFilters}
+            onClear={() => {
+              setFilterPet("all");
+              setFilterStage("all");
+              setFilterStatus("all");
+              setSortBy("priority");
+            }}
+          />
 
           {message && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-800">{message}</div>}
 

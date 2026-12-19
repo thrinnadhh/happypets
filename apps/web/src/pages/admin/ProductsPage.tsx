@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { AdminFilterBar } from "@/components/admin/AdminFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
 import { FloatingActionButton } from "@/components/common/FloatingActionButton";
 import { Loader } from "@/components/common/Loader";
@@ -28,16 +29,42 @@ export function AdminProductsPage(): JSX.Element {
   const [availableShops, setAvailableShops] = useState<ShopLocation[]>([]);
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") ?? "");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [brandFilter, setBrandFilter] = useState<string>("ALL");
+  const [stockFilter, setStockFilter] = useState<string>("ALL");
+  const [discountFilter, setDiscountFilter] = useState<string>("ALL");
+  const [sectionFilter, setSectionFilter] = useState<string>("ALL");
+  const [sortBy, setSortBy] = useState<string>("position");
   const discountedCount = products.filter((product) => product.discount).length;
   const lowStockCount = products.filter((product) => product.quantity < 20).length;
   const homeCount = products.filter((product) => product.displaySection === "Home").length;
   const taggedCount = products.filter((product) => product.tags?.length).length;
   const sampleCount = products.filter((product) => product.isSample).length;
+  const brandOptions = useMemo(() => {
+    const unique = Array.from(
+      new Set(products.map((p) => p.brand.trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b));
+    return [
+      { value: "ALL", label: "All Brands" },
+      ...unique.map((brand) => ({ value: brand, label: brand })),
+    ];
+  }, [products]);
   const orderedProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return sortProductsByPosition(products)
       .filter((product) => {
         if (categoryFilter !== "ALL" && product.category !== categoryFilter) {
+          return false;
+        }
+        if (brandFilter !== "ALL" && product.brand.trim() !== brandFilter) {
+          return false;
+        }
+        if (stockFilter === "IN_STOCK" && product.quantity <= 0) return false;
+        if (stockFilter === "LOW_STOCK" && (product.quantity <= 0 || product.quantity >= 20)) return false;
+        if (stockFilter === "OUT_OF_STOCK" && product.quantity > 0) return false;
+        if (discountFilter === "DISCOUNTED" && !(product.discount && product.discount > 0)) return false;
+        if (discountFilter === "REGULAR" && product.discount && product.discount > 0) return false;
+        if (sectionFilter === "SAMPLE" && !product.isSample) return false;
+        if (sectionFilter !== "ALL" && sectionFilter !== "SAMPLE" && product.displaySection !== sectionFilter) {
           return false;
         }
         if (!query) return true;
@@ -56,13 +83,35 @@ export function AdminProductsPage(): JSX.Element {
         return haystack.includes(query);
       })
       .sort((left, right) => {
-        if (left.displaySection !== right.displaySection) {
-          return left.displaySection.localeCompare(right.displaySection);
+        switch (sortBy) {
+          case "price_asc":
+            return left.price - right.price;
+          case "price_desc":
+            return right.price - left.price;
+          case "stock_asc":
+            return left.quantity - right.quantity;
+          case "stock_desc":
+            return right.quantity - left.quantity;
+          case "name_asc":
+            return left.name.localeCompare(right.name);
+          case "discount_desc":
+            return (right.discount ?? 0) - (left.discount ?? 0);
+          default:
+            if (left.displaySection !== right.displaySection) {
+              return left.displaySection.localeCompare(right.displaySection);
+            }
+            return left.position - right.position;
         }
-
-        return left.position - right.position;
       });
-  }, [categoryFilter, products, searchQuery]);
+  }, [brandFilter, categoryFilter, discountFilter, products, searchQuery, sectionFilter, sortBy, stockFilter]);
+  const hasProductFilters =
+    Boolean(searchQuery.trim()) ||
+    categoryFilter !== "ALL" ||
+    brandFilter !== "ALL" ||
+    stockFilter !== "ALL" ||
+    discountFilter !== "ALL" ||
+    sectionFilter !== "ALL" ||
+    sortBy !== "position";
   const existingBrandsByCategory = useMemo(() => {
     return products.reduce<Record<ProductCategory, string[]>>((accumulator, product) => {
       const current = accumulator[product.category] ?? [];
@@ -175,26 +224,89 @@ export function AdminProductsPage(): JSX.Element {
                   </div>
                 </div>
 
-                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search products by name, brand, type, stage, weight…"
-                    className="input flex-1 bg-white"
+                <div className="mt-5">
+                  <AdminFilterBar
+                    searchValue={searchQuery}
+                    searchPlaceholder="Search by name, brand, type, stage, weight…"
+                    onSearchChange={setSearchQuery}
+                    filters={[
+                      {
+                        id: "category",
+                        label: "Category",
+                        value: categoryFilter,
+                        onChange: setCategoryFilter,
+                        options: [
+                          { value: "ALL", label: "All Categories" },
+                          ...productCategories.map((cat) => ({ value: cat, label: getCategoryLabel(cat) })),
+                        ],
+                      },
+                      {
+                        id: "brand",
+                        label: "Brand",
+                        value: brandFilter,
+                        onChange: setBrandFilter,
+                        options: brandOptions,
+                      },
+                      {
+                        id: "stock",
+                        label: "Stock",
+                        value: stockFilter,
+                        onChange: setStockFilter,
+                        options: [
+                          { value: "ALL", label: "All Stock" },
+                          { value: "IN_STOCK", label: "In Stock" },
+                          { value: "LOW_STOCK", label: "Low Stock (< 20)" },
+                          { value: "OUT_OF_STOCK", label: "Out of Stock" },
+                        ],
+                      },
+                      {
+                        id: "discount",
+                        label: "Discount",
+                        value: discountFilter,
+                        onChange: setDiscountFilter,
+                        options: [
+                          { value: "ALL", label: "All Pricing" },
+                          { value: "DISCOUNTED", label: "Discounted" },
+                          { value: "REGULAR", label: "Regular Price" },
+                        ],
+                      },
+                      {
+                        id: "section",
+                        label: "Placement",
+                        value: sectionFilter,
+                        onChange: setSectionFilter,
+                        options: [
+                          { value: "ALL", label: "All Sections" },
+                          { value: "Home", label: "Home" },
+                          { value: "Category", label: "Category Only" },
+                          { value: "SAMPLE", label: "Samples" },
+                        ],
+                      },
+                    ]}
+                    sortValue={sortBy}
+                    onSortChange={setSortBy}
+                    sortOptions={[
+                      { value: "position", label: "Display Position" },
+                      { value: "price_asc", label: "Price: Low → High" },
+                      { value: "price_desc", label: "Price: High → Low" },
+                      { value: "stock_asc", label: "Stock: Low → High" },
+                      { value: "stock_desc", label: "Stock: High → Low" },
+                      { value: "name_asc", label: "Name: A → Z" },
+                      { value: "discount_desc", label: "Discount: High → Low" },
+                    ]}
+                    shownCount={orderedProducts.length}
+                    totalCount={products.length}
+                    hasActiveFilters={hasProductFilters}
+                    onClear={() => {
+                      setSearchQuery("");
+                      setCategoryFilter("ALL");
+                      setBrandFilter("ALL");
+                      setStockFilter("ALL");
+                      setDiscountFilter("ALL");
+                      setSectionFilter("ALL");
+                      setSortBy("position");
+                    }}
                   />
-                  <select
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value)}
-                    className="input sm:w-48 bg-white"
-                  >
-                    <option value="ALL">All Categories</option>
-                    {productCategories.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {getCategoryLabel(cat)}
-                      </option>
-                    ))}
-                  </select>
                 </div>
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

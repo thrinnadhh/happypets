@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { AdminFilterBar } from "@/components/admin/AdminFilterBar";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -31,6 +32,11 @@ export function AdminHealthGuidesPage(): JSX.Element {
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [category, setCategory] = useState<PetHealthGuide["category"]>("fever");
+  const [filterSearch, setFilterSearch] = useState("");
+  const [filterCategory, setFilterCategory] = useState("ALL");
+  const [filterPet, setFilterPet] = useState("ALL");
+  const [filterSeverity, setFilterSeverity] = useState("ALL");
+  const [sortBy, setSortBy] = useState("priority");
   const [petTypes, setPetTypes] = useState<PetSpecies[]>(["dog", "cat"]);
   const [baseline, setBaseline] = useState("");
   const [stepsText, setStepsText] = useState("");
@@ -96,6 +102,29 @@ export function AdminHealthGuidesPage(): JSX.Element {
     await load();
   };
 
+  const filteredGuides = useMemo(() => {
+    const q = filterSearch.trim().toLowerCase();
+    return guides
+      .filter((g) => {
+        if (filterCategory !== "ALL" && g.category !== filterCategory) return false;
+        if (filterPet !== "ALL" && !(g.pet_types ?? []).includes(filterPet as PetSpecies)) return false;
+        if (filterSeverity !== "ALL" && g.severity_default !== filterSeverity) return false;
+        if (!q) return true;
+        return `${g.title} ${g.category} ${g.normal_baseline ?? ""}`.toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        if (sortBy === "title_asc") return a.title.localeCompare(b.title);
+        return a.priority_rank - b.priority_rank;
+      });
+  }, [filterCategory, filterPet, filterSearch, filterSeverity, guides, sortBy]);
+
+  const hasHealthFilters =
+    Boolean(filterSearch.trim()) ||
+    filterCategory !== "ALL" ||
+    filterPet !== "ALL" ||
+    filterSeverity !== "ALL" ||
+    sortBy !== "priority";
+
   return (
     <PageTransition className="min-h-screen bg-page">
       <div className="flex min-h-screen w-full flex-col lg:flex-row">
@@ -115,8 +144,70 @@ export function AdminHealthGuidesPage(): JSX.Element {
             <Loader label="Loading health guides…" />
           ) : (
             <>
+              <AdminFilterBar
+                searchValue={filterSearch}
+                searchPlaceholder="Search health guides…"
+                onSearchChange={setFilterSearch}
+                filters={[
+                  {
+                    id: "category",
+                    label: "Category",
+                    value: filterCategory,
+                    onChange: setFilterCategory,
+                    options: [
+                      { value: "ALL", label: "All Categories" },
+                      { value: "fever", label: "Fever" },
+                      { value: "ticks_fleas", label: "Ticks & Fleas" },
+                      { value: "digestive", label: "Digestive" },
+                      { value: "skin_coat", label: "Skin & Coat" },
+                      { value: "ears_eyes", label: "Ears & Eyes" },
+                      { value: "dehydration", label: "Dehydration" },
+                      { value: "dental", label: "Dental" },
+                      { value: "other", label: "Other" },
+                    ],
+                  },
+                  {
+                    id: "pet",
+                    label: "Pet Type",
+                    value: filterPet,
+                    onChange: setFilterPet,
+                    options: [
+                      { value: "ALL", label: "All Pets" },
+                      ...PET_SPECIES_OPTIONS.map((o) => ({ value: o.value, label: `${o.emoji} ${o.label}` })),
+                    ],
+                  },
+                  {
+                    id: "severity",
+                    label: "Severity",
+                    value: filterSeverity,
+                    onChange: setFilterSeverity,
+                    options: [
+                      { value: "ALL", label: "All Severities" },
+                      { value: "monitor", label: "Monitor" },
+                      { value: "vet_soon", label: "Vet Soon" },
+                      { value: "urgent_vet", label: "Urgent Vet" },
+                    ],
+                  },
+                ]}
+                sortValue={sortBy}
+                onSortChange={setSortBy}
+                sortOptions={[
+                  { value: "priority", label: "Priority Rank" },
+                  { value: "title_asc", label: "Title (A → Z)" },
+                ]}
+                shownCount={filteredGuides.length}
+                totalCount={guides.length}
+                hasActiveFilters={hasHealthFilters}
+                onClear={() => {
+                  setFilterSearch("");
+                  setFilterCategory("ALL");
+                  setFilterPet("ALL");
+                  setFilterSeverity("ALL");
+                  setSortBy("priority");
+                }}
+              />
               <div className="grid gap-3 md:grid-cols-2">
-                {guides.map((g) => (
+                {filteredGuides.map((g) => (
                   <div key={g.id} className="card p-4 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div>

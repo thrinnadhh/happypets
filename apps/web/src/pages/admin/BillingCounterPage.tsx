@@ -27,6 +27,8 @@ export function AdminBillingCounterPage(): JSX.Element {
 
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<"name_asc" | "price_asc" | "stock_asc">("name_asc");
   const [billLines, setBillLines] = useState<BillLine[]>([]);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -68,14 +70,23 @@ export function AdminBillingCounterPage(): JSX.Element {
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return products.filter((p) => {
-      if (selectedCategory !== "All" && p.category !== selectedCategory) {
-        return false;
-      }
-      if (!q) return true;
-      return `${p.name} ${p.brand} ${p.category} ${p.weight} ${p.id}`.toLowerCase().includes(q);
-    });
-  }, [products, search, selectedCategory]);
+    return products
+      .filter((p) => {
+        if (selectedCategory !== "All" && p.category !== selectedCategory) {
+          return false;
+        }
+        if (inStockOnly && p.quantity <= 0) {
+          return false;
+        }
+        if (!q) return true;
+        return `${p.name} ${p.brand} ${p.category} ${p.weight} ${p.id}`.toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        if (sortBy === "price_asc") return a.price - b.price;
+        if (sortBy === "stock_asc") return a.quantity - b.quantity;
+        return a.name.localeCompare(b.name);
+      });
+  }, [inStockOnly, products, search, selectedCategory, sortBy]);
 
   const billQtyById = useMemo(() => {
     const map = new Map<string, number>();
@@ -339,14 +350,32 @@ export function AdminBillingCounterPage(): JSX.Element {
           <div className="grid gap-6 xl:grid-cols-[1fr_400px] print:hidden">
             {/* Left: Catalog + Quick Online Stock Sync */}
             <section className="card space-y-4 p-5">
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <input
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search product by name, brand, weight, or ID…"
-                  className="input flex-1 py-2.5 text-sm"
+                  className="input min-w-[200px] flex-1 py-2 text-sm"
                 />
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-ink">
+                  <input
+                    type="checkbox"
+                    checked={inStockOnly}
+                    onChange={(e) => setInStockOnly(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded accent-brand-500"
+                  />
+                  In Stock Only
+                </label>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as "name_asc" | "price_asc" | "stock_asc")}
+                  className="input py-2 text-xs font-semibold"
+                >
+                  <option value="name_asc">Sort: Name (A → Z)</option>
+                  <option value="price_asc">Sort: Price (Low → High)</option>
+                  <option value="stock_asc">Sort: Stock (Low → High)</option>
+                </select>
               </div>
 
               <div className="flex flex-wrap gap-2">

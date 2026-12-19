@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { AdminFilterBar } from "@/components/admin/AdminFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
@@ -25,6 +26,9 @@ export function AdminProductRequestsPage(): JSX.Element {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") ?? "");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [petFilter, setPetFilter] = useState<string>("ALL");
+  const [sortBy, setSortBy] = useState<string>("newest");
   const [editingRequest, setEditingRequest] = useState<AdminProductRequest | null>(null);
 
   useEffect(() => {
@@ -39,17 +43,42 @@ export function AdminProductRequestsPage(): JSX.Element {
     })();
   }, []);
 
+  const petOptions = useMemo(() => {
+    const unique = Array.from(
+      new Set(requests.map((r) => (r.petCategory || "").trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b));
+    return [
+      { value: "ALL", label: "All Pets" },
+      ...unique.map((p) => ({ value: p, label: p })),
+    ];
+  }, [requests]);
+
   const filteredRequests = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return requests;
-    return requests.filter((r) =>
-      [r.productName, r.brand, r.petCategory, r.details, r.whatsappNumber, r.status]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [requests, searchQuery]);
+    return requests
+      .filter((r) => {
+        if (statusFilter !== "ALL" && r.status !== statusFilter) return false;
+        if (petFilter !== "ALL" && (r.petCategory || "").trim() !== petFilter) return false;
+        if (!q) return true;
+        return [r.productName, r.brand, r.petCategory, r.details, r.whatsappNumber, r.status]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
+      })
+      .sort((a, b) => {
+        if (sortBy === "oldest") {
+          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        }
+        if (sortBy === "name_asc") {
+          return a.productName.localeCompare(b.productName);
+        }
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+  }, [petFilter, requests, searchQuery, sortBy, statusFilter]);
+
+  const hasRequestFilters =
+    Boolean(searchQuery.trim()) || statusFilter !== "ALL" || petFilter !== "ALL" || sortBy !== "newest";
 
   const handleStatusChange = async (
     requestId: string,
@@ -107,12 +136,48 @@ export function AdminProductRequestsPage(): JSX.Element {
               Search, edit details, contact shoppers on WhatsApp, and update status.
             </p>
             <div className="mt-4">
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search requests by product name, brand, pet, WhatsApp, or status…"
-                className="input w-full bg-white"
+              <AdminFilterBar
+                searchValue={searchQuery}
+                searchPlaceholder="Search by product name, brand, pet, or WhatsApp…"
+                onSearchChange={setSearchQuery}
+                filters={[
+                  {
+                    id: "status",
+                    label: "Status",
+                    value: statusFilter,
+                    onChange: setStatusFilter,
+                    options: [
+                      { value: "ALL", label: "All Statuses" },
+                      ...REQUEST_STATUSES.map((s) => ({
+                        value: s,
+                        label: s.charAt(0).toUpperCase() + s.slice(1),
+                      })),
+                    ],
+                  },
+                  {
+                    id: "pet",
+                    label: "Pet Category",
+                    value: petFilter,
+                    onChange: setPetFilter,
+                    options: petOptions,
+                  },
+                ]}
+                sortValue={sortBy}
+                onSortChange={setSortBy}
+                sortOptions={[
+                  { value: "newest", label: "Newest First" },
+                  { value: "oldest", label: "Oldest First" },
+                  { value: "name_asc", label: "Product Name (A → Z)" },
+                ]}
+                shownCount={filteredRequests.length}
+                totalCount={requests.length}
+                hasActiveFilters={hasRequestFilters}
+                onClear={() => {
+                  setSearchQuery("");
+                  setStatusFilter("ALL");
+                  setPetFilter("ALL");
+                  setSortBy("newest");
+                }}
               />
             </div>
           </section>

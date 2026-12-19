@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { AdminFilterBar } from "@/components/admin/AdminFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
@@ -22,6 +23,10 @@ export function AdminOrdersPage(): JSX.Element {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") ?? "");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [paymentFilter, setPaymentFilter] = useState<string>("ALL");
+  const [dateFilter, setDateFilter] = useState<string>("ALL");
+  const [sortBy, setSortBy] = useState<string>("newest");
   const [editingOrder, setEditingOrder] = useState<AdminOrderSummary | null>(null);
 
   useEffect(() => {
@@ -36,16 +41,58 @@ export function AdminOrdersPage(): JSX.Element {
     })();
   }, []);
 
+  const paymentOptions = useMemo(() => {
+    const unique = Array.from(
+      new Set(orders.map((o) => (o.paymentStatus || "").trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b));
+    return [
+      { value: "ALL", label: "All Payments" },
+      ...unique.map((p) => ({ value: p, label: p })),
+    ];
+  }, [orders]);
+
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return orders;
-    return orders.filter((o) =>
-      [o.orderNumber, o.status, o.paymentStatus, o.deliveryAddress, o.mobileNumber]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [orders, searchQuery]);
+    const now = Date.now();
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    return orders
+      .filter((o) => {
+        if (statusFilter !== "ALL" && o.status !== statusFilter) return false;
+        if (paymentFilter !== "ALL" && (o.paymentStatus || "").trim() !== paymentFilter) return false;
+        if (dateFilter !== "ALL") {
+          const ts = new Date(o.createdAt).getTime();
+          if (dateFilter === "TODAY" && ts < startOfToday.getTime()) return false;
+          if (dateFilter === "7D" && now - ts > 7 * 24 * 60 * 60 * 1000) return false;
+          if (dateFilter === "30D" && now - ts > 30 * 24 * 60 * 60 * 1000) return false;
+        }
+        if (!q) return true;
+        return [o.orderNumber, o.status, o.paymentStatus, o.deliveryAddress, o.mobileNumber]
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
+      })
+      .sort((a, b) => {
+        switch (sortBy) {
+          case "oldest":
+            return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+          case "total_desc":
+            return b.totalInr - a.totalInr;
+          case "total_asc":
+            return a.totalInr - b.totalInr;
+          default:
+            return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        }
+      });
+  }, [dateFilter, orders, paymentFilter, searchQuery, sortBy, statusFilter]);
+
+  const hasOrderFilters =
+    Boolean(searchQuery.trim()) ||
+    statusFilter !== "ALL" ||
+    paymentFilter !== "ALL" ||
+    dateFilter !== "ALL" ||
+    sortBy !== "newest";
 
   const handleStatusChange = async (orderId: string, nextStatus: string): Promise<void> => {
     setError("");
@@ -94,12 +141,62 @@ export function AdminOrdersPage(): JSX.Element {
               Search, edit delivery details, and update fulfillment status.
             </p>
             <div className="mt-4">
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search orders by number, address, mobile, or status…"
-                className="input w-full bg-white"
+              <AdminFilterBar
+                searchValue={searchQuery}
+                searchPlaceholder="Search by order number, address, mobile…"
+                onSearchChange={setSearchQuery}
+                filters={[
+                  {
+                    id: "status",
+                    label: "Status",
+                    value: statusFilter,
+                    onChange: setStatusFilter,
+                    options: [
+                      { value: "ALL", label: "All Statuses" },
+                      ...ORDER_STATUSES.map((s) => ({
+                        value: s,
+                        label: s.charAt(0).toUpperCase() + s.slice(1),
+                      })),
+                    ],
+                  },
+                  {
+                    id: "payment",
+                    label: "Payment",
+                    value: paymentFilter,
+                    onChange: setPaymentFilter,
+                    options: paymentOptions,
+                  },
+                  {
+                    id: "date",
+                    label: "Date Range",
+                    value: dateFilter,
+                    onChange: setDateFilter,
+                    options: [
+                      { value: "ALL", label: "All Time" },
+                      { value: "TODAY", label: "Today" },
+                      { value: "7D", label: "Last 7 Days" },
+                      { value: "30D", label: "Last 30 Days" },
+                    ],
+                  },
+                ]}
+                sortValue={sortBy}
+                onSortChange={setSortBy}
+                sortOptions={[
+                  { value: "newest", label: "Newest First" },
+                  { value: "oldest", label: "Oldest First" },
+                  { value: "total_desc", label: "Total: High → Low" },
+                  { value: "total_asc", label: "Total: Low → High" },
+                ]}
+                shownCount={filteredOrders.length}
+                totalCount={orders.length}
+                hasActiveFilters={hasOrderFilters}
+                onClear={() => {
+                  setSearchQuery("");
+                  setStatusFilter("ALL");
+                  setPaymentFilter("ALL");
+                  setDateFilter("ALL");
+                  setSortBy("newest");
+                }}
               />
             </div>
           </section>

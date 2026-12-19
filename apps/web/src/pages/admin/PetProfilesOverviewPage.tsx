@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { AdminFilterBar } from "@/components/admin/AdminFilterBar";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -12,6 +13,10 @@ export function AdminPetProfilesOverviewPage(): JSX.Element {
   const [data, setData] = useState<AdminPetProfilesOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [speciesFilter, setSpeciesFilter] = useState("ALL");
+  const [stageFilter, setStageFilter] = useState("ALL");
+  const [concernFilter, setConcernFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("name_asc");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -23,18 +28,44 @@ export function AdminPetProfilesOverviewPage(): JSX.Element {
       .finally(() => setLoading(false));
   }, [token]);
 
+  const concernOptions = useMemo(() => {
+    const unique = new Set<string>();
+    (data?.profiles ?? []).forEach((p) => (p.health_concerns ?? []).forEach((c) => unique.add(c)));
+    return [
+      { value: "ALL", label: "All Concerns" },
+      ...Array.from(unique)
+        .sort((a, b) => a.localeCompare(b))
+        .map((c) => ({ value: c, label: c })),
+    ];
+  }, [data?.profiles]);
+
   const filtered = useMemo(() => {
     const list = data?.profiles ?? [];
     const q = search.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((p) =>
-      [p.pet_name, p.pet_type, p.breed, ...(p.health_concerns ?? [])]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [data?.profiles, search]);
+    return list
+      .filter((p) => {
+        if (speciesFilter !== "ALL" && p.pet_type !== speciesFilter) return false;
+        if (stageFilter !== "ALL" && p.life_stage !== stageFilter) return false;
+        if (concernFilter !== "ALL" && !(p.health_concerns ?? []).includes(concernFilter)) return false;
+        if (!q) return true;
+        return [p.pet_name, p.pet_type, p.breed, ...(p.health_concerns ?? [])]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
+      })
+      .sort((a, b) => {
+        if (sortBy === "weight_desc") return (Number(b.weight_kg ?? 0)) - (Number(a.weight_kg ?? 0));
+        return (a.pet_name || "").localeCompare(b.pet_name || "");
+      });
+  }, [concernFilter, data?.profiles, search, sortBy, speciesFilter, stageFilter]);
+
+  const hasPetFilters =
+    Boolean(search.trim()) ||
+    speciesFilter !== "ALL" ||
+    stageFilter !== "ALL" ||
+    concernFilter !== "ALL" ||
+    sortBy !== "name_asc";
 
   return (
     <PageTransition className="min-h-screen bg-page">
@@ -46,14 +77,60 @@ export function AdminPetProfilesOverviewPage(): JSX.Element {
               <h1 className="text-2xl font-extrabold text-ink">Customer Pet Profiles</h1>
               <p className="text-xs text-muted">Understand what pets shoppers own so you can rank companies &amp; products accurately.</p>
             </div>
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, breed, concern…"
-              className="input bg-white text-sm"
-            />
           </div>
+
+          <AdminFilterBar
+            searchValue={search}
+            searchPlaceholder="Search name, breed, concern…"
+            onSearchChange={setSearch}
+            filters={[
+              {
+                id: "species",
+                label: "Species",
+                value: speciesFilter,
+                onChange: setSpeciesFilter,
+                options: [
+                  { value: "ALL", label: "All Species" },
+                  ...PET_SPECIES_OPTIONS.map((o) => ({ value: o.value, label: `${o.emoji} ${o.label}` })),
+                ],
+              },
+              {
+                id: "stage",
+                label: "Life Stage",
+                value: stageFilter,
+                onChange: setStageFilter,
+                options: [
+                  { value: "ALL", label: "All Stages" },
+                  { value: "puppy_kitten", label: "Puppy / Kitten" },
+                  { value: "adult", label: "Adult" },
+                  { value: "senior", label: "Senior" },
+                ],
+              },
+              {
+                id: "concern",
+                label: "Health Concern",
+                value: concernFilter,
+                onChange: setConcernFilter,
+                options: concernOptions,
+              },
+            ]}
+            sortValue={sortBy}
+            onSortChange={setSortBy}
+            sortOptions={[
+              { value: "name_asc", label: "Name (A → Z)" },
+              { value: "weight_desc", label: "Weight (High → Low)" },
+            ]}
+            shownCount={filtered.length}
+            totalCount={data?.profiles.length ?? 0}
+            hasActiveFilters={hasPetFilters}
+            onClear={() => {
+              setSearch("");
+              setSpeciesFilter("ALL");
+              setStageFilter("ALL");
+              setConcernFilter("ALL");
+              setSortBy("name_asc");
+            }}
+          />
 
           {error && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">{error}</div>}
 

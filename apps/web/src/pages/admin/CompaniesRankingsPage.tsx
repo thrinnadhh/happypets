@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { AdminFilterBar } from "@/components/admin/AdminFilterBar";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -50,6 +51,9 @@ export function AdminCompaniesRankingsPage(): JSX.Element {
   const [error, setError] = useState("");
   const [expandedCompanyId, setExpandedCompanyId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [petFilter, setPetFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("priority");
 
   // Company form
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
@@ -285,9 +289,30 @@ export function AdminCompaniesRankingsPage(): JSX.Element {
 
   const filteredCompanies = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return companies;
-    return companies.filter((c) => c.name.toLowerCase().includes(q));
-  }, [companies, search]);
+    return companies
+      .filter((c) => {
+        if (statusFilter === "ACTIVE" && !c.is_active) return false;
+        if (statusFilter === "HIDDEN" && c.is_active) return false;
+        if (statusFilter === "FEATURED" && !c.is_featured) return false;
+        if (petFilter !== "ALL" && !(c.supported_pet_types ?? []).includes(petFilter as PetSpecies)) {
+          return false;
+        }
+        if (!q) return true;
+        return c.name.toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        if (sortBy === "name_asc") return a.name.localeCompare(b.name);
+        if (sortBy === "products_desc") {
+          const countA = products.filter((p) => p.company_id === a.id).length;
+          const countB = products.filter((p) => p.company_id === b.id).length;
+          return countB - countA;
+        }
+        return a.priority_rank - b.priority_rank;
+      });
+  }, [companies, petFilter, products, search, sortBy, statusFilter]);
+
+  const hasCompanyFilters =
+    Boolean(search.trim()) || statusFilter !== "ALL" || petFilter !== "ALL" || sortBy !== "priority";
 
   return (
     <PageTransition className="min-h-screen bg-page">
@@ -301,19 +326,56 @@ export function AdminCompaniesRankingsPage(): JSX.Element {
                 Lower rank number = shown higher on homepage &amp; personalized pet feeds. Changes invalidate Redis immediately.
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search companies…"
-                className="input bg-white text-sm"
-              />
-              <button type="button" onClick={openNewCompany} className="btn-primary px-4 py-2 text-xs font-extrabold">
-                + Add Company
-              </button>
-            </div>
+            <button type="button" onClick={openNewCompany} className="btn-primary px-4 py-2 text-xs font-extrabold">
+              + Add Company
+            </button>
           </div>
+
+          <AdminFilterBar
+            searchValue={search}
+            searchPlaceholder="Search companies…"
+            onSearchChange={setSearch}
+            filters={[
+              {
+                id: "status",
+                label: "Status",
+                value: statusFilter,
+                onChange: setStatusFilter,
+                options: [
+                  { value: "ALL", label: "All Statuses" },
+                  { value: "ACTIVE", label: "Active" },
+                  { value: "HIDDEN", label: "Hidden" },
+                  { value: "FEATURED", label: "Featured" },
+                ],
+              },
+              {
+                id: "pet",
+                label: "Pet Type",
+                value: petFilter,
+                onChange: setPetFilter,
+                options: [
+                  { value: "ALL", label: "All Pets" },
+                  ...PET_SPECIES_OPTIONS.map((o) => ({ value: o.value, label: `${o.emoji} ${o.label}` })),
+                ],
+              },
+            ]}
+            sortValue={sortBy}
+            onSortChange={setSortBy}
+            sortOptions={[
+              { value: "priority", label: "Priority Rank" },
+              { value: "name_asc", label: "Name (A → Z)" },
+              { value: "products_desc", label: "Most Products" },
+            ]}
+            shownCount={filteredCompanies.length}
+            totalCount={companies.length}
+            hasActiveFilters={hasCompanyFilters}
+            onClear={() => {
+              setSearch("");
+              setStatusFilter("ALL");
+              setPetFilter("ALL");
+              setSortBy("priority");
+            }}
+          />
 
           {error && <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700">{error}</div>}
           {message && <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">{message}</div>}

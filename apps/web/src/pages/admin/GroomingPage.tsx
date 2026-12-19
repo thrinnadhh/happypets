@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { AdminFilterBar } from "@/components/admin/AdminFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
@@ -32,6 +33,10 @@ export function AdminGroomingPage(): JSX.Element {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") ?? "");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [petFilter, setPetFilter] = useState<string>("ALL");
+  const [dateFilter, setDateFilter] = useState<string>("ALL");
+  const [sortBy, setSortBy] = useState<string>("date_asc");
   const [editingBooking, setEditingBooking] = useState<GroomingBooking | null>(null);
 
   useEffect(() => {
@@ -85,15 +90,34 @@ export function AdminGroomingPage(): JSX.Element {
 
   const filteredBookings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return bookings;
-    return bookings.filter((b) =>
-      [b.serviceName, b.petName, b.petType, b.preferredDate, b.preferredSlot, b.whatsappNumber, b.status]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [bookings, searchQuery]);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    return bookings
+      .filter((b) => {
+        if (statusFilter !== "ALL" && b.status !== statusFilter) return false;
+        if (petFilter !== "ALL" && b.petType.toLowerCase() !== petFilter.toLowerCase()) return false;
+        if (dateFilter === "TODAY" && b.preferredDate !== todayStr) return false;
+        if (dateFilter === "UPCOMING" && b.preferredDate < todayStr) return false;
+        if (dateFilter === "PAST" && b.preferredDate >= todayStr) return false;
+        if (!q) return true;
+        return [b.serviceName, b.petName, b.petType, b.preferredDate, b.preferredSlot, b.whatsappNumber, b.status]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
+      })
+      .sort((a, b) => {
+        if (sortBy === "date_desc") return (b.preferredDate || "").localeCompare(a.preferredDate || "");
+        if (sortBy === "newest") return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        return (a.preferredDate || "").localeCompare(b.preferredDate || "");
+      });
+  }, [bookings, dateFilter, petFilter, searchQuery, sortBy, statusFilter]);
+
+  const hasBookingFilters =
+    Boolean(searchQuery.trim()) ||
+    statusFilter !== "ALL" ||
+    petFilter !== "ALL" ||
+    dateFilter !== "ALL" ||
+    sortBy !== "date_asc";
 
   const handleStatusChange = async (
     bookingId: string,
@@ -153,12 +177,64 @@ export function AdminGroomingPage(): JSX.Element {
               Search, edit slot/pet details, and confirm customer grooming bookings.
             </p>
             <div className="mt-4">
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search bookings by pet name, service, date, WhatsApp, or status…"
-                className="input w-full bg-white"
+              <AdminFilterBar
+                searchValue={searchQuery}
+                searchPlaceholder="Search by pet name, service, date, or WhatsApp…"
+                onSearchChange={setSearchQuery}
+                filters={[
+                  {
+                    id: "status",
+                    label: "Status",
+                    value: statusFilter,
+                    onChange: setStatusFilter,
+                    options: [
+                      { value: "ALL", label: "All Statuses" },
+                      ...BOOKING_STATUSES.map((s) => ({
+                        value: s,
+                        label: s.charAt(0).toUpperCase() + s.slice(1),
+                      })),
+                    ],
+                  },
+                  {
+                    id: "pet",
+                    label: "Pet Type",
+                    value: petFilter,
+                    onChange: setPetFilter,
+                    options: [
+                      { value: "ALL", label: "All Pets" },
+                      ...PET_TYPES.map((p) => ({ value: p, label: p })),
+                    ],
+                  },
+                  {
+                    id: "date",
+                    label: "Appointment",
+                    value: dateFilter,
+                    onChange: setDateFilter,
+                    options: [
+                      { value: "ALL", label: "All Dates" },
+                      { value: "TODAY", label: "Today" },
+                      { value: "UPCOMING", label: "Upcoming" },
+                      { value: "PAST", label: "Past" },
+                    ],
+                  },
+                ]}
+                sortValue={sortBy}
+                onSortChange={setSortBy}
+                sortOptions={[
+                  { value: "date_asc", label: "Date: Soonest First" },
+                  { value: "date_desc", label: "Date: Latest First" },
+                  { value: "newest", label: "Booked: Newest First" },
+                ]}
+                shownCount={filteredBookings.length}
+                totalCount={bookings.length}
+                hasActiveFilters={hasBookingFilters}
+                onClear={() => {
+                  setSearchQuery("");
+                  setStatusFilter("ALL");
+                  setPetFilter("ALL");
+                  setDateFilter("ALL");
+                  setSortBy("date_asc");
+                }}
               />
             </div>
           </section>

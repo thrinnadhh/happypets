@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { AdminFilterBar } from "@/components/admin/AdminFilterBar";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Loader } from "@/components/common/Loader";
 import { PageTransition } from "@/components/common/PageTransition";
@@ -117,8 +118,32 @@ export function AdminCouponsPage(): JSX.Element {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [form, setForm] = useState<CouponFormState>(buildInitialForm);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [typeFilter, setTypeFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("expiry_asc");
   const formErrors = useMemo(() => validateCouponForm(form), [form]);
   const hasFormErrors = Object.keys(formErrors).length > 0;
+
+  const filteredCoupons = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return coupons
+      .filter((c) => {
+        const badge = couponStatusLabel(c).label;
+        if (statusFilter !== "ALL" && badge.toLowerCase() !== statusFilter.toLowerCase()) return false;
+        if (typeFilter !== "ALL" && c.discountType !== typeFilter) return false;
+        if (!q) return true;
+        return `${c.code} ${c.description ?? ""}`.toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        if (sortBy === "value_desc") return b.discountValue - a.discountValue;
+        if (sortBy === "code_asc") return a.code.localeCompare(b.code);
+        return new Date(a.validUntil).getTime() - new Date(b.validUntil).getTime();
+      });
+  }, [coupons, searchQuery, sortBy, statusFilter, typeFilter]);
+
+  const hasCouponFilters =
+    Boolean(searchQuery.trim()) || statusFilter !== "ALL" || typeFilter !== "ALL" || sortBy !== "expiry_asc";
 
   useEffect(() => {
     const load = async (): Promise<void> => {
@@ -331,9 +356,58 @@ export function AdminCouponsPage(): JSX.Element {
 
                 <section className="card p-6">
                   <p className="text-sm font-semibold uppercase tracking-[0.16em] text-brand-700">Existing coupons</p>
+                  <div className="mt-4">
+                    <AdminFilterBar
+                      searchValue={searchQuery}
+                      searchPlaceholder="Search by coupon code or description…"
+                      onSearchChange={setSearchQuery}
+                      filters={[
+                        {
+                          id: "status",
+                          label: "Status",
+                          value: statusFilter,
+                          onChange: setStatusFilter,
+                          options: [
+                            { value: "ALL", label: "All Statuses" },
+                            { value: "Active", label: "Active" },
+                            { value: "Scheduled", label: "Scheduled" },
+                            { value: "Inactive", label: "Inactive" },
+                            { value: "Expired", label: "Expired" },
+                          ],
+                        },
+                        {
+                          id: "type",
+                          label: "Discount Type",
+                          value: typeFilter,
+                          onChange: setTypeFilter,
+                          options: [
+                            { value: "ALL", label: "All Types" },
+                            { value: "percentage", label: "Percentage (%)" },
+                            { value: "flat", label: "Flat (₹)" },
+                          ],
+                        },
+                      ]}
+                      sortValue={sortBy}
+                      onSortChange={setSortBy}
+                      sortOptions={[
+                        { value: "expiry_asc", label: "Expiry: Soonest First" },
+                        { value: "value_desc", label: "Discount: High → Low" },
+                        { value: "code_asc", label: "Code: A → Z" },
+                      ]}
+                      shownCount={filteredCoupons.length}
+                      totalCount={coupons.length}
+                      hasActiveFilters={hasCouponFilters}
+                      onClear={() => {
+                        setSearchQuery("");
+                        setStatusFilter("ALL");
+                        setTypeFilter("ALL");
+                        setSortBy("expiry_asc");
+                      }}
+                    />
+                  </div>
                   <div className="mt-5 space-y-4">
-                    {coupons.length ? (
-                      coupons.map((coupon) => {
+                    {filteredCoupons.length ? (
+                      filteredCoupons.map((coupon) => {
                         const badge = couponStatusLabel(coupon);
                         return (
                           <article key={coupon.id} className="rounded-[24px] border border-[#eadfce] bg-[#fcfaf6] p-5">
