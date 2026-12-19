@@ -270,6 +270,9 @@ export function AdminPetSpotlightsPage(): JSX.Element {
                                 alt="Brand food preview"
                                 className="h-auto w-full object-contain drop-shadow-md"
                               />
+                              <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#38bdf8] bg-white text-[10px] font-black text-[#0f172a] shadow-sm">
+                                +
+                              </span>
                             </div>
                           ) : null}
                         </div>
@@ -333,7 +336,12 @@ export function AdminPetSpotlightsPage(): JSX.Element {
 
                         {/* Searchable Linked Product */}
                         <div className="space-y-1.5">
-                          <label className="block text-xs font-bold text-ink">Link Product (Click Target)</label>
+                          <label className="block text-xs font-bold text-ink">
+                            Link Product (Food Packet + Add to Cart)
+                          </label>
+                          <p className="text-[11px] text-muted">
+                            Clicking the <strong>+</strong> button on the food packet adds this linked product directly to the customer&apos;s cart.
+                          </p>
                           <input
                             type="search"
                             value={productSearch[slot.slot_key] ?? ""}

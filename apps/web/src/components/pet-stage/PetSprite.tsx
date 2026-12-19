@@ -1,6 +1,8 @@
 import { CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
+import { useCart } from "@/contexts/CartContext";
+import { trackEvent } from "@/lib/analytics.js";
 import { calculateDiscountedPrice, formatInr } from "@/lib/commerce";
 import { PetSpotlight } from "@/lib/petSpotlights";
 import { PetManifestEntry } from "./petManifest";
@@ -39,10 +41,13 @@ export function PetSprite({
   onTreatPhase,
 }: PetSpriteProps): JSX.Element {
   const navigate = useNavigate();
+  const { addToCart } = useCart();
   const [src, setSrc] = useState(spotlight?.mascot_image_url || pet.r2Url);
   const [chewSrc, setChewSrc] = useState(pet.chewUrl ?? "");
   const [chewReady, setChewReady] = useState(false);
   const [foodImgFailed, setFoodImgFailed] = useState(false);
+  const [addingFood, setAddingFood] = useState(false);
+  const [addedFood, setAddedFood] = useState(false);
   const [mood, setMood] = useState<PetMood>("idle");
   const [mouthClosed, setMouthClosed] = useState(false);
   const timersRef = useRef<number[]>([]);
@@ -129,6 +134,48 @@ export function PetSprite({
   const handleHover = (): void => {
     if (reducedMotion || paused || mood !== "idle") return;
     onPetInteract(pet);
+  };
+
+  const handleAddFoodToCart = async (
+    event: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>,
+  ): Promise<void> => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!spotlight || addingFood) return;
+
+    if (!spotlight.product_id) {
+      const target = spotlight.custom_link_url?.trim() || `/category/${pet.kind}`;
+      if (target.startsWith("http")) {
+        window.open(target, "_blank", "noopener,noreferrer");
+      } else {
+        navigate(target);
+      }
+      return;
+    }
+
+    setAddingFood(true);
+    try {
+      await addToCart(spotlight.product_id, 1);
+      if (spotlight.product) {
+        const discountedPrice = calculateDiscountedPrice(
+          Number(spotlight.product.price_inr ?? 0),
+          Number(spotlight.product.discount ?? 0),
+        );
+        trackEvent("add_to_cart", {
+          product_id: spotlight.product_id,
+          product_name: spotlight.product.name,
+          price: discountedPrice,
+          source: "hero_pet_food_plus",
+        });
+      }
+      setAddedFood(true);
+      onPetInteract(pet);
+      startEatAndSmile(60);
+      const resetId = window.setTimeout(() => setAddedFood(false), 1500);
+      timersRef.current.push(resetId);
+    } finally {
+      setAddingFood(false);
+    }
   };
 
   const ambientY =
@@ -296,13 +343,25 @@ export function PetSprite({
             />
           ) : null}
 
-          {/* Mouth-anchored admin-managed brand food pack */}
+          {/* Mouth-anchored admin-managed brand food pack (positioned just ahead of the dog's mouth as if about to grab it) */}
           {spotlight?.food_image_url && !foodImgFailed ? (
             <div
               style={{
-                left: `${pet.id === "golden-retriever" ? 100 - spotlight.anchor_x : spotlight.anchor_x}%`,
-                top: `${spotlight.anchor_y}%`,
-                transform: `translate(-50%, -50%) rotate(${pet.id === "golden-retriever" ? -spotlight.food_rotation : spotlight.food_rotation}deg) scale(${spotlight.food_scale})`,
+                left: `${
+                  pet.id === "golden-retriever"
+                    ? 100 - spotlight.anchor_x - 16
+                    : spotlight.anchor_x
+                }%`,
+                top: `${
+                  pet.id === "golden-retriever"
+                    ? spotlight.anchor_y + 2
+                    : spotlight.anchor_y
+                }%`,
+                transform: `translate(-50%, -50%) rotate(${
+                  pet.id === "golden-retriever"
+                    ? -spotlight.food_rotation + 4
+                    : spotlight.food_rotation
+                }deg) scale(${spotlight.food_scale})`,
                 transformOrigin: pet.kind === "bird" ? "top center" : "center center",
               }}
               className={`group/food pointer-events-auto absolute z-20 ${
@@ -361,7 +420,7 @@ export function PetSprite({
                     : { duration: pet.kind === "bird" ? 2.6 : 3.2, repeat: Infinity, ease: "easeInOut" }
                 }
                 style={{ transformOrigin: pet.kind === "bird" ? "top center" : "center center" }}
-                className="relative cursor-pointer transition-transform hover:scale-110"
+                className="relative cursor-pointer transition-transform hover:scale-105"
               >
                 <img
                   src={spotlight.food_image_url}
@@ -371,8 +430,36 @@ export function PetSprite({
                   onError={() => setFoodImgFailed(true)}
                   className="h-auto w-full object-contain drop-shadow-[0_8px_14px_rgba(15,25,35,0.24)]"
                 />
+                {/* Corner + button to add the admin-linked food packet directly to cart */}
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label={
+                    spotlight.product?.name
+                      ? `Add ${spotlight.product.name} to cart`
+                      : `Add ${pet.name} food to cart`
+                  }
+                  title={
+                    spotlight.product_id
+                      ? `Add ${spotlight.product?.name || "to cart"}`
+                      : "Shop this food"
+                  }
+                  onClick={(event) => void handleAddFoodToCart(event)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      void handleAddFoodToCart(event);
+                    }
+                  }}
+                  className={`absolute -right-1.5 -top-1.5 z-30 flex h-6 w-6 items-center justify-center rounded-full border-2 text-sm font-black leading-none shadow-md transition active:scale-90 sm:-right-2 sm:-top-2 sm:h-7 sm:w-7 sm:text-base ${
+                    addedFood
+                      ? "border-emerald-500 bg-emerald-500 text-white"
+                      : "border-[#38bdf8] bg-white text-[#0f172a] hover:bg-[#e0f2fe]"
+                  } ${addingFood ? "opacity-70" : ""}`}
+                >
+                  {addedFood ? "✓" : "+"}
+                </span>
                 {(spotlight.badge_label || spotlight.product?.name) ? (
-                  <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-amber-200 bg-white/95 px-2 py-0.5 text-[10px] font-bold text-[#4c2f1d] opacity-0 shadow-sm transition-opacity duration-200 group-hover/food:opacity-100">
+                  <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-amber-200 bg-white/95 px-2 py-0.5 text-[10px] font-bold text-[#4c2f1d] opacity-0 shadow-sm transition-opacity duration-200 group-hover/food:opacity-100">
                     {spotlight.badge_label || spotlight.product?.name}
                     {spotlight.product?.price_inr
                       ? ` · ${formatInr(
