@@ -388,19 +388,6 @@ export function PetSprite({
             </div>
           ) : null}
         </div>
-
-        {/* Dynamic ground shadow that scales down as pet jumps higher */}
-        <motion.span
-          animate={shadowAnimate}
-          transition={
-            mood === "smiling"
-              ? { duration: 0.78 }
-              : mood === "chewing"
-                ? { duration: 0.9 }
-                : { duration: 3.5, repeat: Infinity, ease: "easeInOut" }
-          }
-          className="-mt-2 h-2.5 w-12 rounded-full bg-ink/25 blur-[2px]"
-        />
       </motion.button>
     </div>
   );
