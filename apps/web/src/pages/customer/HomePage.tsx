@@ -126,7 +126,16 @@ function BannerSlider({
 }): JSX.Element {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [octoPhase, setOctoPhase] = useState<OctopusPhase>("pointing-toss");
+  const [octoPhase, setOctoPhase] = useState<OctopusPhase>("adjusting-title");
+
+  useEffect(() => {
+    const loop = window.setInterval(() => {
+      setOctoPhase("adjusting-badge");
+      window.setTimeout(() => setOctoPhase("adjusting-title"), 1200);
+      window.setTimeout(() => setOctoPhase("idle"), 2800);
+    }, 6500);
+    return () => window.clearInterval(loop);
+  }, []);
 
   useEffect(() => {
     if (!banners.length) { setActiveIndex(0); return; }
@@ -155,31 +164,64 @@ function BannerSlider({
           <div className="absolute -bottom-20 right-[4%] h-56 w-72 rounded-[48%] bg-[#8acbc8]/75 sm:h-64 sm:w-80" />
         </div>
 
-        <div className="relative z-10 flex min-h-[268px] items-center px-4 pb-14 pt-5 sm:h-[360px] sm:px-12 sm:pb-8 sm:pt-0 md:h-[430px] md:pl-20">
+        <div className="relative z-10 flex min-h-[268px] items-center px-4 pb-14 pt-6 sm:h-[360px] sm:px-12 sm:pb-8 sm:pt-0 md:h-[430px] md:pl-20">
           <div className="max-w-[60%] sm:max-w-lg">
-            <motion.span
-              animate={
-                octoPhase === "adjusting-badge"
-                  ? { rotate: [-1.5, 1.5, -1, 0], x: [0, 3, -2, 0] }
-                  : { rotate: 0, x: 0 }
-              }
-              transition={{ duration: 0.9, ease: "easeInOut" }}
-              className="inline-block rounded-full bg-[#f48668]/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#b84c32] sm:px-3.5 sm:text-xs"
-            >
-              🐾 Treats, Toys &amp; Joy
-            </motion.span>
-            <motion.h1
-              animate={
-                octoPhase === "adjusting-title"
-                  ? { y: [0, -3, 2, 0], rotate: [0, -1, 1, 0] }
-                  : { y: 0, rotate: 0 }
-              }
-              transition={{ duration: 0.95, ease: "easeInOut" }}
-              className="mt-2.5 text-[clamp(1.6rem,6.6vw,3.75rem)] font-extrabold leading-[1.08] tracking-tight text-[#4c2f1d] sm:mt-3"
-            >
-              Every Treat,{" "}
-              <span className="block">Pure Joy! 🐾</span>
-            </motion.h1>
+            {/* Octopus perched right above "Every Treat, Pure Joy!" gently arranging it */}
+            <div className="relative mb-0 flex items-end gap-2">
+              <motion.span
+                animate={
+                  octoPhase === "adjusting-badge"
+                    ? { rotate: [-1.5, 1.5, -1, 0], x: [0, 3, -2, 0] }
+                    : { rotate: 0, x: 0 }
+                }
+                transition={{ duration: 0.9, ease: "easeInOut" }}
+                className="inline-block rounded-full bg-[#f48668]/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#b84c32] sm:px-3.5 sm:text-xs"
+              >
+                🐾 Treats, Toys &amp; Joy
+              </motion.span>
+            </div>
+            <div className="relative mt-2 pt-9 sm:mt-3 sm:pt-12">
+              <motion.button
+                type="button"
+                onClick={onTossTreat}
+                title="Tap to Toss a Treat!"
+                aria-label="Tap octopus to toss a treat"
+                initial={{ y: -8, opacity: 0 }}
+                animate={{
+                  y: octoPhase === "adjusting-title" ? [0, 4, -2, 3, 0] : [0, -2, 0],
+                  rotate: octoPhase === "adjusting-title" ? [-4, 4, -3, 3, 0] : 0,
+                  opacity: 1,
+                }}
+                whileTap={{ scale: 0.92 }}
+                transition={{
+                  duration: octoPhase === "adjusting-title" ? 1.1 : 3.2,
+                  repeat: octoPhase === "adjusting-title" ? 0 : Infinity,
+                  ease: "easeInOut",
+                }}
+                className="pointer-events-auto absolute -top-2 left-8 z-20 cursor-pointer border-0 bg-transparent p-0 focus:outline-none sm:-top-3 sm:left-16"
+              >
+                <img
+                  src="https://media.thehappypets.in/mascots/octopus-coral.webp"
+                  alt=""
+                  draggable={false}
+                  loading="eager"
+                  decoding="async"
+                  className="h-[58px] w-[70px] object-contain sm:h-[78px] sm:w-[94px] md:h-[88px] md:w-[106px]"
+                />
+              </motion.button>
+              <motion.h1
+                animate={
+                  octoPhase === "adjusting-title"
+                    ? { y: [0, -2, 2, 0], rotate: [0, -1, 1, 0] }
+                    : { y: 0, rotate: 0 }
+                }
+                transition={{ duration: 0.95, ease: "easeInOut" }}
+                className="text-[clamp(1.6rem,6.6vw,3.75rem)] font-extrabold leading-[1.08] tracking-tight text-[#4c2f1d]"
+              >
+                Every Treat,{" "}
+                <span className="block">Pure Joy! 🐾</span>
+              </motion.h1>
+            </div>
             <p className="mt-2 max-w-md text-xs font-medium leading-relaxed text-[#6e4e3a] sm:mt-3 sm:text-base md:text-lg">
               Wholesome snacks, toys &amp; care for your best friends.
             </p>
@@ -199,7 +241,6 @@ function BannerSlider({
             </div>
           </div>
         </div>
-        <HeroOctopus onPhaseChange={setOctoPhase} onTossTreat={onTossTreat} />
         <HeroPetOverlay tossTrigger={tossTrigger} onTossTreat={onTossTreat} />
       </section>
     );
