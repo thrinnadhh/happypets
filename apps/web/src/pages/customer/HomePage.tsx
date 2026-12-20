@@ -69,15 +69,27 @@ function ProductRail({
       </div>
 
       {products.length ? (
-        <div className="mt-3 flex items-stretch snap-x snap-mandatory gap-3 overflow-x-auto pb-1 no-scrollbar md:mt-4 md:pb-2">
+        <div className="mt-3 flex items-stretch snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 pr-2 no-scrollbar md:mt-4 md:gap-3 md:pb-2 md:pr-0">
           {products.map((product, idx) => (
             <motion.div
               key={product.id}
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0, y: 14, x: 0 }}
+              whileInView={
+                products.length > 2 && idx === 2
+                  ? { opacity: 1, y: 0, x: [0, -12, 0] }
+                  : { opacity: 1, y: 0, x: 0 }
+              }
               viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.28, delay: Math.min(idx, 5) * 0.045, ease: [0.22, 1, 0.36, 1] }}
-              className="flex w-[46%] min-w-[158px] max-w-[188px] shrink-0 snap-start md:block md:w-auto md:min-w-[220px] md:max-w-[220px]"
+              transition={
+                products.length > 2 && idx === 2
+                  ? {
+                      opacity: { duration: 0.28, delay: 0.09 },
+                      y: { duration: 0.28, delay: 0.09, ease: [0.22, 1, 0.36, 1] },
+                      x: { duration: 0.75, delay: 0.45, ease: [0.22, 1, 0.36, 1] },
+                    }
+                  : { duration: 0.28, delay: Math.min(idx, 5) * 0.045, ease: [0.22, 1, 0.36, 1] }
+              }
+              className="flex w-[43.5%] min-w-[144px] max-w-[172px] shrink-0 snap-start md:block md:w-auto md:min-w-[220px] md:max-w-[220px]"
             >
               <ProductCard product={product} />
             </motion.div>
