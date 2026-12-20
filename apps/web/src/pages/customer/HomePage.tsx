@@ -76,7 +76,7 @@ function ProductRail({
               initial={{ opacity: 0, y: 14, x: 0 }}
               whileInView={
                 products.length > 2 && idx === 2
-                  ? { opacity: 1, y: 0, x: [0, -12, 0] }
+                  ? { opacity: 1, y: 0, x: [0, -8, 0] }
                   : { opacity: 1, y: 0, x: 0 }
               }
               viewport={{ once: true, amount: 0.15 }}
@@ -85,11 +85,11 @@ function ProductRail({
                   ? {
                       opacity: { duration: 0.28, delay: 0.09 },
                       y: { duration: 0.28, delay: 0.09, ease: [0.22, 1, 0.36, 1] },
-                      x: { duration: 0.75, delay: 0.45, ease: [0.22, 1, 0.36, 1] },
+                      x: { duration: 0.7, delay: 0.45, ease: [0.22, 1, 0.36, 1] },
                     }
                   : { duration: 0.28, delay: Math.min(idx, 5) * 0.045, ease: [0.22, 1, 0.36, 1] }
               }
-              className="flex w-[43.5%] min-w-[144px] max-w-[172px] shrink-0 snap-start md:block md:w-auto md:min-w-[220px] md:max-w-[220px]"
+              className="flex w-[45%] min-w-[152px] max-w-[180px] shrink-0 snap-start md:block md:w-auto md:min-w-[220px] md:max-w-[220px]"
             >
               <ProductCard product={product} />
             </motion.div>
