@@ -558,64 +558,78 @@ export function CustomerHomePage(): JSX.Element {
           onTossTreat={() => setTossTrigger((c) => c + 1)}
         />
 
-        <CategoryChips />
+        <div className="space-y-2.5">
+          <CategoryChips />
 
-        {/* Admin-Ranked Featured Companies */}
-        {rankedCompanies.length > 0 && (
-          <section className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-ink">
-                {activePet && !browsingAllPets
-                  ? `Top Ranked Brands for ${activePet.pet_name}`
-                  : "Featured Brands"}
-              </h2>
-              {activePet &&
-                (browsingAllPets ? (
-                  <button
-                    type="button"
-                    onClick={resumePersonalization}
-                    className="text-xs font-bold text-brand-700 hover:underline"
-                  >
-                    Personalize for {activePet.pet_name}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={browseAllPets}
-                    className="text-xs font-semibold text-muted hover:text-ink hover:underline"
-                  >
-                    Browse All Pets
-                  </button>
-                ))}
-            </div>
-            <div className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 no-scrollbar">
-              {rankedCompanies.map((company) => (
-                <button
-                  key={company.id}
-                  type="button"
-                  onClick={() => setSearchQuery(company.name)}
-                  className="flex shrink-0 snap-start items-center gap-2.5 rounded-2xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm transition hover:border-brand-300 hover:bg-brand-50/40"
-                >
-                  {company.logo_url ? (
-                    <img
-                      src={company.logo_url}
-                      alt={company.name}
-                      className="h-8 w-8 rounded-lg bg-gray-50 object-contain p-0.5"
-                    />
-                  ) : (
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-100 text-xs font-extrabold text-brand-800">
-                      {company.name.slice(0, 2).toUpperCase()}
+          {/* Admin-Ranked Companies dropping down directly below Shop by Pet */}
+          {rankedCompanies.length > 0 && (
+            <section className="space-y-2 overflow-hidden">
+              {activePet ? (
+                <div className="flex items-center justify-between gap-2">
+                  {!browsingAllPets ? (
+                    <span className="text-xs font-bold text-ink">
+                      For {activePet.pet_name}
                     </span>
+                  ) : (
+                    <span />
                   )}
-                  <div className="text-left">
-                    <p className="whitespace-nowrap text-xs font-extrabold text-ink">{company.name}</p>
-                    <p className="text-[10px] text-muted">{company.product_count ?? 0} items</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
+                  {browsingAllPets ? (
+                    <button
+                      type="button"
+                      onClick={resumePersonalization}
+                      className="text-xs font-bold text-brand-700 hover:underline"
+                    >
+                      Personalize for {activePet.pet_name}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={browseAllPets}
+                      className="text-xs font-semibold text-muted hover:text-ink hover:underline"
+                    >
+                      Browse All Pets
+                    </button>
+                  )}
+                </div>
+              ) : null}
+              <div className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 pt-0.5 no-scrollbar">
+                {rankedCompanies.map((company, idx) => (
+                  <motion.button
+                    key={company.id}
+                    type="button"
+                    initial={{ opacity: 0, y: -22, scale: 0.94 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={{ once: true, amount: 0.1 }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 260,
+                      damping: 20,
+                      delay: Math.min(idx, 8) * 0.05,
+                    }}
+                    onClick={() => setSearchQuery(company.name)}
+                    className="flex shrink-0 snap-start items-center gap-2.5 rounded-2xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm transition hover:border-brand-300 hover:bg-brand-50/40"
+                  >
+                    {company.logo_url ? (
+                      <img
+                        src={company.logo_url}
+                        alt={company.name}
+                        className="h-8 w-8 rounded-lg bg-gray-50 object-contain p-0.5"
+                      />
+                    ) : (
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-100 text-xs font-extrabold text-brand-800">
+                        {company.name.slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
+                    <div className="text-left">
+                      <p className="whitespace-nowrap text-xs font-extrabold text-ink">{company.name}</p>
+                      <p className="text-[10px] text-muted">{company.product_count ?? 0} items</p>
+                    </div>
+                  </motion.button>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
 
         <WalkingPetTreatsStrip />
 
