@@ -64,11 +64,8 @@ export function ProductCard({ product }: { product: Product }): JSX.Element {
 
   return (
     <motion.article
-      whileHover={{ y: -6 }}
-      whileTap={{ scale: 0.98 }}
       onMouseMove={handlePointerMove}
-      transition={{ type: "spring", stiffness: 260, damping: 20 }}
-      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-soft md:block md:rounded-[30px] md:shadow-[0_18px_44px_rgba(78,58,31,0.1)] ${
+      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-soft transition-transform duration-200 active:scale-[0.98] md:block md:rounded-[30px] md:shadow-[0_18px_44px_rgba(78,58,31,0.1)] md:hover:-translate-y-1.5 ${
         isRecommended
           ? "spotlight-card border-[#e9c86e] ring-1 ring-[#e9c86e]/40 md:shadow-[0_22px_54px_rgba(212,175,55,0.2)]"
           : "border-gray-100 md:border-white/70"

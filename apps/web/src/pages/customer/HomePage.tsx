@@ -69,7 +69,10 @@ function ProductRail({
       </div>
 
       {products.length ? (
-        <div className="mt-3 flex items-stretch snap-x snap-mandatory gap-3 overflow-x-auto pb-1 no-scrollbar md:mt-4 md:pb-2">
+        <div
+          style={{ touchAction: "pan-x pan-y" }}
+          className="mt-3 flex items-stretch snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-1 no-scrollbar md:mt-4 md:pb-2"
+        >
           {products.map((product, idx) => (
             <motion.div
               key={product.id}
@@ -96,7 +99,10 @@ function CategoryChips(): JSX.Element {
   return (
     <section>
       <h2 className="mb-2.5 text-base font-bold text-ink md:mb-3">Shop by Pet</h2>
-      <div className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 no-scrollbar sm:grid sm:grid-cols-6 sm:gap-3 sm:overflow-visible">
+      <div
+        style={{ touchAction: "pan-x pan-y" }}
+        className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain pb-1 no-scrollbar sm:grid sm:grid-cols-6 sm:gap-3 sm:overflow-visible"
+      >
         {productCategories.map((cat) => (
           <Link
             key={cat}
@@ -592,7 +598,10 @@ export function CustomerHomePage(): JSX.Element {
                   )}
                 </div>
               ) : null}
-              <div className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-1 pt-0.5 no-scrollbar">
+              <div
+                style={{ touchAction: "pan-x pan-y" }}
+                className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain pb-1 pt-0.5 no-scrollbar"
+              >
                 {rankedCompanies.map((company, idx) => (
                   <motion.button
                     key={company.id}
